@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Dashboard charts: CPU and memory by running app, with hover tooltips.
+- Every running app is verified when Nucleus starts, and each launch or
+  start is verified when it becomes ready.
+- Each running app shows its latest log line.
+- Labels say demo projects and demo workspace.
+
 ## 1.1.1
 
 - Faster dashboard: the instance list no longer waits for `docker stats`

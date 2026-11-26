@@ -520,13 +520,23 @@ h1 {
 .instance-check {
   display: block;
   margin-top: 6px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
 }
 .instance-check.passed {
   color: var(--status-up);
 }
 .instance-check.failed {
   color: var(--status-down);
+}
+.instance-log-line {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .instance-logs {
   max-height: 220px;
@@ -540,6 +550,113 @@ h1 {
   font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.usage-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.usage-chart {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.usage-chart figcaption {
+  margin-bottom: 10px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.usage-chart figcaption small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.usage-bars {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.usage-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 9em) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 4px;
+  border-radius: 6px;
+  font-size: 11px;
+  outline: none;
+}
+.usage-row:hover,
+.usage-row:focus-visible {
+  background: var(--surface-raised);
+}
+.usage-row:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.usage-name {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usage-track {
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--line) 45%, transparent);
+}
+.usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+.usage-bars.cpu .usage-fill {
+  background: var(--metric-cpu);
+}
+.usage-bars.memory .usage-fill {
+  background: var(--metric-memory);
+}
+.usage-value {
+  min-width: 5.5em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.usage-tip {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 4px);
+  left: 4px;
+  display: none;
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.usage-row:hover .usage-tip,
+.usage-row:focus-visible .usage-tip {
+  display: block;
+}
+.usage-empty {
+  padding: 6px 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+@media (forced-colors: active) {
+  .usage-fill {
+    background: CanvasText;
+  }
 }
 .instance-status {
   margin-top: 12px;

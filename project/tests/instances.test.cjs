@@ -226,7 +226,7 @@ test('launch creates isolated Compose projects, ports, network and volume', asyn
   }
 });
 
-test('only allowlisted local projects can be launched', async (t) => {
+test('only allowlisted demo projects can be launched', async (t) => {
   const { calls, manager } = await fixture(t);
   await assert.rejects(manager.launch('example:../../etc'), { status: 400 });
   await assert.rejects(manager.launch('example:constructor'), { status: 400 });
@@ -759,4 +759,52 @@ test('the list does not wait for docker stats; one call measures all apps', asyn
   assert.equal(measured[0].metrics.cpuPercent, 2.5);
   assert.equal(measured[0].metricsMessage, null);
   assert.equal(calls.filter((call) => call.args[0] === 'stats').length, 1);
+});
+
+test('verifyAll checks every running ready app; autoVerify checks a new launch', async (t) => {
+  const { manager, settled } = await fixture(t, {
+    probe: async () => ({ status: 200, ms: 3 }),
+  });
+  const launched = await manager.launch('example:TaskNest');
+  await settled(launched.id);
+  const [checked] = await manager.verifyAll();
+  assert.equal(checked.id, launched.id);
+  assert.equal(checked.passed, true);
+
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'nucleus-auto-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, 'examples', 'TaskNest'), { recursive: true });
+  await fs.writeFile(path.join(root, 'examples', 'TaskNest', 'compose.yaml'), 'services: {}');
+  await fs.writeFile(path.join(root, 'examples', 'TaskNest', 'package.json'), '{"version":"1.0.0"}');
+  const auto = createInstances({
+    root,
+    autoVerify: true,
+    probe: async () => ({ status: 200, ms: 2 }),
+    async run(args, options) {
+      if (args.includes('config'))
+        return {
+          stdout: JSON.stringify({
+            services: {
+              app: {
+                build: { context: options.cwd },
+                healthcheck,
+                ports: [{ host_ip: '127.0.0.1', published: '0', target: 3000 }],
+              },
+            },
+            networks: { default: { name: `${args[2]}_default` } },
+          }),
+        };
+      if (args.includes('port')) return { stdout: '127.0.0.1:45999\n' };
+      if (args.includes('ps'))
+        return { stdout: JSON.stringify([{ ID: '0123456789ab', State: 'running', Health: 'healthy' }]) };
+      return { stdout: '' };
+    },
+  });
+  const started = await auto.launch('example:TaskNest');
+  let item;
+  for (let attempt = 0; attempt < 200 && !item?.lastCheck; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    item = (await auto.list()).find((entry) => entry.id === started.id);
+  }
+  assert.equal(item.lastCheck.passed, true);
 });

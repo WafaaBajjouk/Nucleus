@@ -298,3 +298,92 @@ test('a ready row offers Verify and shows the saved check result', async () => {
   assert.equal(check.className, 'instance-check failed');
   assert.match(check.textContent, /^Check failed · ✓ Docker health: healthy · ✗ HTTP answer: 500 in 3 ms/);
 });
+
+function dashboard(instances, logsText = 'app-1  | first\napp-1  | server listening\n') {
+  const selectors = [
+    '#instance-list',
+    '#instance-status',
+    '#instance-chart',
+    '#instances-up',
+    '#instances-down',
+    '#instances-unknown',
+    '#instances-starting',
+    '#instances-total',
+    '#usage-cpu',
+    '#usage-memory',
+  ];
+  const nodes = Object.fromEntries(selectors.map((key) => [key, element()]));
+  const source = fs
+    .readFileSync(path.join(__dirname, '../scripts/dashboard/instances.js'), 'utf8')
+    .replace('export function', 'function');
+  const init = vm.runInNewContext(source + '\ninitInstanceOverview;', {
+    document: {
+      querySelector: (key) => nodes[key],
+      createElement: element,
+      createTextNode: (text) => ({ textContent: text }),
+    },
+    window: { addEventListener() {} },
+    fetch: async (url) => ({
+      ok: true,
+      json: async () =>
+        url.endsWith('/logs') ? { source: 'docker', text: logsText } : instances,
+    }),
+    setTimeout() {},
+    clearTimeout() {},
+  });
+  return { nodes, init };
+}
+
+test('usage charts show one bar per running app, largest first, in their units', async () => {
+  const { nodes, init } = dashboard([
+    { id: 'a', name: 'TaskNest', runtimeStatus: 'up', status: 'ready', url: 'http://127.0.0.1:32768', metrics: { cpuPercent: 2.5, memoryUsage: '26MiB / 1.9GiB' } },
+    { id: 'b', name: 'JsonDesk', runtimeStatus: 'up', status: 'ready', url: 'http://127.0.0.1:32769', metrics: { cpuPercent: 12, memoryUsage: '1.5GiB / 1.9GiB' } },
+    { id: 'c', name: 'UnitLab', runtimeStatus: 'down', status: 'stopped', url: null },
+  ]);
+  await init();
+  const cpu = nodes['#usage-cpu'].children;
+  assert.deepEqual(
+    cpu.map((row) => [row.children[0].textContent, row.children[2].textContent]),
+    [
+      ['JsonDesk :32769', '12.0%'],
+      ['TaskNest :32768', '2.5%'],
+    ],
+  );
+  assert.equal(cpu[0].children[1].children[0].style.width, '100%');
+  assert.equal(cpu[1].children[1].children[0].style.width, `${(2.5 / 12) * 100}%`);
+  assert.match(cpu[0].children[3].textContent, /JsonDesk :32769 · CPU 12\.0% · Memory 1\.5GiB/);
+  const memory = nodes['#usage-memory'].children;
+  assert.deepEqual(
+    memory.map((row) => row.children[2].textContent),
+    ['1.50 GiB', '26.0 MiB'],
+  );
+});
+
+test('usage charts explain when nothing runs or nothing is measured yet', async () => {
+  const idle = dashboard([{ id: 'c', name: 'UnitLab', runtimeStatus: 'down', status: 'stopped', url: null }]);
+  await idle.init();
+  assert.equal(idle.nodes['#usage-cpu'].children[0].textContent, 'No app is running.');
+  const measuring = dashboard([{ id: 'a', name: 'TaskNest', runtimeStatus: 'up', status: 'ready', url: null, metrics: null }]);
+  await measuring.init();
+  assert.equal(measuring.nodes['#usage-memory'].children[0].textContent, 'Measuring resource usage…');
+});
+
+test('a running row shows its latest log line without opening the panel', async () => {
+  const { nodes, init } = dashboard([
+    { id: 'a', name: 'TaskNest', runtimeStatus: 'up', status: 'ready', url: null, metrics: null },
+  ]);
+  await init();
+  await new Promise((resolve) => setImmediate(resolve));
+  const details = nodes['#instance-list'].children[0].children[1];
+  const line = details.children.find((child) => child.className === 'instance-log-line');
+  assert.equal(line.textContent, '› server listening');
+});
+
+test('idle apps get short bars, not full ones', async () => {
+  const { nodes, init } = dashboard([
+    { id: 'a', name: 'TaskNest', runtimeStatus: 'up', status: 'ready', url: null, metrics: { cpuPercent: 0.01, memoryUsage: '12MiB / 1.9GiB' } },
+  ]);
+  await init();
+  assert.equal(nodes['#usage-cpu'].children[0].children[1].children[0].style.width, '2%');
+  assert.equal(nodes['#usage-memory'].children[0].children[1].children[0].style.width, `${(12 / 64) * 100}%`);
+});

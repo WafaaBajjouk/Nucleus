@@ -223,6 +223,8 @@ function createInstances({
   root = path.join(__dirname, '..'),
   run,
   probe = httpProbe,
+  // Verify an instance as soon as a launch or start makes it ready.
+  autoVerify = false,
 } = {}) {
   const dockerExecutable = findDockerExecutable();
   const runDocker =
@@ -588,9 +590,14 @@ function createInstances({
       active.delete(record.id);
       throw error;
     }
-    deploy(record, project).catch((error) =>
-      console.error('Could not save launch result:', error.message),
-    );
+    deploy(record, project)
+      .then(() => {
+        if (autoVerify && record.status === 'ready')
+          return verify(record.id).catch(() => {});
+      })
+      .catch((error) =>
+        console.error('Could not save launch result:', error.message),
+      );
     return { ...record };
   }
 
@@ -796,15 +803,31 @@ function createInstances({
       record.lastCheck = null;
       record.message = 'Started again; health check passed.';
       await save(record);
-      return {
-        id,
-        status: record.status,
-        url: record.url,
-        message: record.message,
-      };
     } finally {
       busy.delete(id);
     }
+    if (autoVerify) await verify(id).catch(() => {});
+    return {
+      id,
+      status: record.status,
+      url: record.url,
+      message: record.message,
+    };
+  }
+
+  // At startup, check every app Docker reports up, one at a time, so the
+  // dashboard opens with fresh results. Errors never stop Nucleus.
+  async function verifyAll() {
+    const checked = [];
+    for (const item of await list()) {
+      if (item.runtimeStatus !== 'up' || item.status !== 'ready') continue;
+      try {
+        checked.push(await verify(item.id));
+      } catch {
+        // A busy or vanished instance is skipped; the next refresh shows it.
+      }
+    }
+    return checked;
   }
 
   // Logs come from Docker while the instance exists; a failed launch shows
@@ -950,7 +973,17 @@ function createInstances({
     }
   }
 
-  return { engineStatus, launch, list, logs, remove, start, stop, verify };
+  return {
+    engineStatus,
+    launch,
+    list,
+    logs,
+    remove,
+    start,
+    stop,
+    verify,
+    verifyAll,
+  };
 }
 
 module.exports = {

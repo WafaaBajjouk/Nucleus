@@ -14,6 +14,72 @@ function createSegment(status, count, total, label) {
   return segment;
 }
 
+// "25.45MiB / 1.914GiB" -> 25.45 (MiB). Unknown text -> null.
+function memoryMiB(usage) {
+  const match = String(usage || '').match(/^([\d.]+)\s*([KMG]i?B|B)/i);
+  if (!match) return null;
+  const factor = {
+    b: 1 / 1048576,
+    kb: 1000 / 1048576,
+    kib: 1 / 1024,
+    mb: 1e6 / 1048576,
+    mib: 1,
+    gb: 1e9 / 1048576,
+    gib: 1024,
+  }[match[2].toLowerCase()];
+  return factor ? Number.parseFloat(match[1]) * factor : null;
+}
+
+// One bar per running app, largest first; the value is printed beside the
+// bar and the row shows a tooltip on hover or keyboard focus.
+// `floor` keeps near-zero values from stretching to a full bar.
+function renderUsage(list, rows, { format, empty, floor }) {
+  if (!list) return;
+  if (!rows.length) {
+    const note = document.createElement('li');
+    note.className = 'usage-empty';
+    note.textContent = empty;
+    list.replaceChildren(note);
+    return;
+  }
+  const sorted = [...rows].sort((a, b) => b.value - a.value);
+  const max = Math.max(...sorted.map((row) => row.value), floor);
+  list.replaceChildren(
+    ...sorted.slice(0, 6).map((row) => {
+      const item = document.createElement('li');
+      item.className = 'usage-row';
+      item.tabIndex = 0;
+      item.setAttribute('aria-label', `${row.label}: ${format(row.value)}`);
+      const name = document.createElement('span');
+      name.className = 'usage-name';
+      name.textContent = row.label;
+      const track = document.createElement('span');
+      track.className = 'usage-track';
+      const fill = document.createElement('span');
+      fill.className = 'usage-fill';
+      fill.style.width = `${Math.max((row.value / max) * 100, row.value > 0 ? 2 : 0)}%`;
+      track.append(fill);
+      const value = document.createElement('span');
+      value.className = 'usage-value';
+      value.textContent = format(row.value);
+      const tip = document.createElement('span');
+      tip.className = 'usage-tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.textContent = row.tip;
+      item.append(name, track, value, tip);
+      return item;
+    }),
+    ...(sorted.length > 6
+      ? [
+          Object.assign(document.createElement('li'), {
+            className: 'usage-empty',
+            textContent: `+${sorted.length - 6} more running`,
+          }),
+        ]
+      : []),
+  );
+}
+
 export function initInstanceOverview() {
   const list = document.querySelector('#instance-list');
   const status = document.querySelector('#instance-status');
@@ -23,6 +89,36 @@ export function initInstanceOverview() {
   let lastInstances = [];
   // Open log panels survive the periodic re-render: id -> latest result.
   const openLogs = new Map();
+  // Latest log line per running app, loaded in the background so the
+  // dashboard is filled without slowing the list: id -> { line, at }.
+  const logPreview = new Map();
+
+  function lastLine(text) {
+    const lines = String(text || '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^[\w.-]+\s+\|\s?/, '').trim())
+      .filter(Boolean);
+    return lines.at(-1) || 'No output yet.';
+  }
+
+  async function loadPreviews(instances) {
+    const due = instances.filter(
+      (instance) =>
+        instance.runtimeStatus === 'up' &&
+        Date.now() - (logPreview.get(instance.id)?.at || 0) > 30000,
+    );
+    if (!due.length) return;
+    await Promise.all(
+      due.map(async (instance) => {
+        const result = await loadLogs(instance.id);
+        logPreview.set(instance.id, {
+          line: result.error ? null : lastLine(result.text),
+          at: Date.now(),
+        });
+      }),
+    );
+    render(lastInstances);
+  }
 
   async function loadLogs(id) {
     try {
@@ -52,6 +148,46 @@ export function initInstanceOverview() {
 
   function render(instances) {
     lastInstances = instances;
+    const running = instances.filter((instance) => instance.runtimeStatus === 'up');
+    const measured = running.filter((instance) => instance.metrics);
+    const label = (instance) =>
+      `${instance.name}${instance.url ? ` :${instance.url.split(':').pop()}` : ''}`;
+    const tip = (instance) =>
+      `${label(instance)} · CPU ${
+        instance.metrics.cpuPercent == null
+          ? 'unavailable'
+          : `${instance.metrics.cpuPercent.toFixed(1)}%`
+      } · Memory ${instance.metrics.memoryUsage || 'unavailable'}`;
+    const empty = running.length
+      ? 'Measuring resource usage…'
+      : 'No app is running.';
+    renderUsage(
+      document.querySelector('#usage-cpu'),
+      measured
+        .filter((instance) => instance.metrics.cpuPercent != null)
+        .map((instance) => ({
+          label: label(instance),
+          value: instance.metrics.cpuPercent,
+          tip: tip(instance),
+        })),
+      { format: (value) => `${value.toFixed(1)}%`, empty, floor: 5 },
+    );
+    renderUsage(
+      document.querySelector('#usage-memory'),
+      measured
+        .map((instance) => ({
+          label: label(instance),
+          value: memoryMiB(instance.metrics.memoryUsage),
+          tip: tip(instance),
+        }))
+        .filter((row) => row.value != null),
+      {
+        format: (value) =>
+          value >= 1024 ? `${(value / 1024).toFixed(2)} GiB` : `${value.toFixed(1)} MiB`,
+        empty,
+        floor: 64,
+      },
+    );
     const counts = {
       up: instances.filter((instance) => instance.runtimeStatus === 'up')
         .length,
@@ -153,6 +289,17 @@ export function initInstanceOverview() {
             .map((item) => `${item.passed ? '✓' : '✗'} ${item.name}: ${item.detail}`)
             .join(' · ')} · ${time}`;
           details.append(check);
+        }
+        const preview = logPreview.get(instance.id)?.line;
+        if (
+          preview &&
+          instance.runtimeStatus === 'up' &&
+          !openLogs.has(instance.id)
+        ) {
+          const line = document.createElement('small');
+          line.className = 'instance-log-line';
+          line.textContent = `› ${preview}`;
+          details.append(line);
         }
         if (openLogs.has(instance.id))
           details.append(logPanel(openLogs.get(instance.id)));
@@ -306,6 +453,7 @@ export function initInstanceOverview() {
           openLogs.set(id, await loadLogs(id));
         else openLogs.delete(id);
       render(result);
+      loadPreviews(result);
     } catch (error) {
       status.textContent = `${error.message} Instance status will retry automatically.`;
     } finally {
