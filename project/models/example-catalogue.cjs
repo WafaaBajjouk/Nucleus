@@ -45,11 +45,11 @@ async function listExamples(directory = path.join(__dirname, '../examples')) {
         id: `example:${entry.name}`,
         name: entry.name,
         version:
-          typeof metadata.version === 'string' ? metadata.version : 'Local',
+          typeof metadata.version === 'string' ? metadata.version : 'Demo',
         description:
           typeof metadata.description === 'string'
             ? metadata.description
-            : 'Local example project.',
+            : 'Demo project.',
         directory: `examples/${entry.name}`,
         source: 'example',
         composeFile,

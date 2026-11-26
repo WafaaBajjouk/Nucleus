@@ -28,7 +28,7 @@ export function initProjectCatalogue() {
         directory.textContent =
           project.source === 'github'
             ? `GitHub · ${project.owner}/${project.name}`
-            : 'Bundled demo';
+            : 'Demo project';
         const footer = document.createElement('div');
         footer.className = 'project-footer';
         const version = document.createElement('code');

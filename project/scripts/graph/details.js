@@ -66,7 +66,7 @@ export function initNodeDetails(state) {
       metadata.textContent =
         project.source === 'github'
           ? `GitHub · ${project.owner}/${project.name}`
-          : `Version ${project.version} · Bundled demo`;
+          : `Version ${project.version} · Demo project`;
       description.textContent =
         project.description || 'No description provided.';
       state.tooltipProject = project;
@@ -76,7 +76,7 @@ export function initNodeDetails(state) {
       heading.textContent = node.querySelector('strong').textContent;
       metadata.textContent = `${state.projects.length} projects`;
       description.textContent =
-        'Select a project to explore its details. Drag nodes to arrange your workspace.';
+        'Select a project to explore its details. Drag nodes to arrange the demo workspace.';
       state.tooltipProject = null;
       state.onTooltipProjectChange?.(null);
       tooltip.replaceChildren(heading, metadata, description);

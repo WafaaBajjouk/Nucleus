@@ -57,7 +57,7 @@ async function request(
   return result;
 }
 
-test('project API combines bundled examples and imported public repositories', async () => {
+test('project API combines demo projects and imported public repositories', async () => {
   const imported = {
     id: 'repository:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     name: 'team-service',
@@ -135,7 +135,7 @@ test('graph renders the demo workspace without a remote connection form', async 
   assert.equal(result.status, 200);
   assert.match(result.body, /Refresh projects/);
   assert.match(result.body, /href="add-project\.html">Add project/);
-  assert.match(result.body, /Project catalogue/);
+  assert.match(result.body, /Demo workspace/);
   assert.match(result.body, /id="docker-status"/);
   assert.match(result.body, /id="graph-instance-list"/);
   assert.doesNotMatch(result.body, /github|username|token/i);

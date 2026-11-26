@@ -94,7 +94,7 @@ test('dashboard derives counts, cards and search from the shared local catalogue
   const card = nodes['#project-list'].children[0];
   assert.equal(card.children[1].textContent, 'TaskNest');
   assert.match(card.children.at(-1).href, /project=example%3ATaskNest/);
-  assert.equal(card.children[3].textContent, 'Bundled demo');
+  assert.equal(card.children[3].textContent, 'Demo project');
   const importedCard = nodes['#project-list'].children[1];
   assert.equal(
     importedCard.children[3].textContent,

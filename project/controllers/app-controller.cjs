@@ -115,7 +115,7 @@ function createAppController({
         json(200, [...examples, ...imported]);
       } catch (error) {
         console.error('Could not load projects:', error.message);
-        json(500, { error: 'Could not load local projects.' });
+        json(500, { error: 'Could not load projects.' });
       }
       return;
     }

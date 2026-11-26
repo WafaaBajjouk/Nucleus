@@ -14,7 +14,7 @@ export function initGraphSelection(state) {
     const source =
       project.source === 'github'
         ? `Public GitHub repository ${project.owner}/${project.name}`
-        : 'Bundled demo project';
+        : 'Demo project';
     const deployment = !project.composeFile
       ? project.dockerfile
         ? 'Dockerfile found; a Compose file is generated at launch.'

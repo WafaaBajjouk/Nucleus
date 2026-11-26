@@ -13,7 +13,7 @@ export function initGraphImport(state, selection) {
     state.projectNodes.forEach((node) => node.remove());
     state.projectNodes.splice(0);
     state.workspace.querySelector('strong').textContent = 'Nucleus';
-    state.workspace.querySelector('small').textContent = 'Project catalogue';
+    state.workspace.querySelector('small').textContent = 'Demo workspace';
     projects.forEach((project) => {
       const node = document.createElement('button');
       node.className = 'graph-node project-node';
@@ -25,7 +25,7 @@ export function initGraphImport(state, selection) {
       subtitle.textContent =
         project.source === 'github'
           ? `GitHub · ${project.owner}/${project.name}`
-          : `${project.version} · Bundled demo`;
+          : `${project.version} · Demo project`;
       node.append(title, subtitle);
       state.graph.append(node);
       state.projectNodes.push(node);

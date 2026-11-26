@@ -7,7 +7,7 @@ export function initGraphInteractions(state, selection) {
   workspace.tabIndex = 0;
   workspace.setAttribute(
     'aria-label',
-    'Nucleus workspace. Use arrow keys to move.',
+    'Nucleus demo workspace. Use arrow keys to move.',
   );
   graph.addEventListener('click', (event) => {
     const node = event.target.closest('[data-project]');
