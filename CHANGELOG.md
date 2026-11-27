@@ -6,7 +6,8 @@
 - Every running app is verified when Nucleus starts, and each launch or
   start is verified when it becomes ready.
 - Each running app shows its latest log line.
-- Labels say demo projects and demo workspace.
+- Labels say demo projects and demo workspace; the app and README explain
+  that the four demo projects were built for it and all data is real.
 
 ## 1.1.1
 

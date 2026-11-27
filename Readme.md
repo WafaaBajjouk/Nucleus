@@ -2,12 +2,27 @@
 
 **Launch. Monitor. Verify.**
 
-A local dashboard to browse four demo projects, import public GitHub
-repositories, and launch supported Docker Compose projects from a graph.
-Each instance can be stopped, started, inspected (logs) and verified;
-running apps are verified automatically and charted by CPU and memory.
-Each launch runs in its own isolated Compose project on a loopback port.
-Nucleus is local and single-user: it has no accounts or permissions.
+A dashboard to launch, monitor and verify Docker Compose projects. Each
+launch runs in its own isolated Compose project; each instance can be
+stopped, started, inspected (logs) and verified. Running apps are verified
+automatically and charted by CPU and memory.
+
+Nucleus runs on your computer for one user, with no accounts.
+
+## Demo workspace
+
+Nucleus ships with a demo workspace of four small projects I built to show
+it working. You can also import public GitHub repositories.
+
+| Demo project | What it does |
+|---|---|
+| TaskNest | Task tracker; data kept across restarts (a Docker volume) |
+| UnitLab | Converts distances (meters, kilometers, feet, miles) |
+| JsonDesk | Validates and formats JSON |
+| TextScope | Counts words, characters, lines and paragraphs |
+
+**The data is real.** Status, health, CPU, memory, logs and checks are read
+live from Docker for the apps actually running. Nothing is mocked.
 
 ## Run
 
