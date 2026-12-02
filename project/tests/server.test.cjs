@@ -227,3 +227,18 @@ test('imported projects are updated and removed through the local API only', asy
   assert.equal((await request(handler, url)).status, 405);
   assert.equal(seen.length, 2);
 });
+
+test('suggestions are asked for through the local API only', async () => {
+  const seen = [];
+  const handler = createHandler({
+    repositories: { list: async () => [], suggest: async (...args) => (seen.push(args), { supported: false }) },
+  });
+  const url = '/api/projects/repository:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/suggestion';
+  const send = (body, headers) => request(handler, url, true, { method: 'POST', body, headers });
+  assert.equal((await send('{"port":4000,"other":1}')).status, 200);
+  assert.deepEqual(seen, [['repository:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { port: 4000, start: undefined }]]);
+  for (const body of ['{', 'null', '1']) assert.equal((await send(body)).status, 400);
+  assert.equal((await send(`"${'x'.repeat(1100)}"`)).status, 413);
+  assert.equal((await send('{}', { origin: 'https://example.com' })).status, 403);
+  assert.match((await request(handler, '/suggest.html', false)).body, /id="suggest-form"/);
+});

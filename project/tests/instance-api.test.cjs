@@ -248,3 +248,14 @@ test('cancel dispatches to the manager and needs local JSON', async () => {
   assert.equal((await request({ url, manager, headers: { 'content-type': 'text/plain' } })).status, 415);
   assert.equal((await request({ url, manager, headers: { origin: 'https://example.com' } })).status, 403);
 });
+
+test('a launch approval must be complete', async () => {
+  const seen = [];
+  const manager = { launch: async (...args) => (seen.push(args), {}) };
+  const send = (approval) => request({ body: JSON.stringify({ projectId: 'repository:x', approval }), manager });
+  const good = { port: 3000, start: 'npm start', sha256: 'a'.repeat(64) };
+  assert.equal((await send(good)).status, 202);
+  for (const bad of [null, 'yes', {}, { ...good, port: '3000' }, { ...good, sha256: 'x' }, { ...good, start: 1 }])
+    assert.equal((await send(bad)).status, 400);
+  assert.deepEqual(seen, [['repository:x', undefined, good]]);
+});

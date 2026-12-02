@@ -11,7 +11,7 @@ Nucleus runs on your computer for one user, with no accounts.
 
 ## Demo workspace
 
-Nucleus ships with a demo workspace of four small projects I built to show
+Nucleus ships with a demo workspace of five small projects built to show
 it working. You can also import public GitHub repositories.
 
 | Demo project | What it does |
@@ -19,7 +19,12 @@ it working. You can also import public GitHub repositories.
 | TaskNest | Task tracker; data kept across restarts (a Docker volume) |
 | UnitLab | Converts distances (meters, kilometers, feet, miles) |
 | JsonDesk | Validates and formats JSON |
+| SpendBook | Expense tracker, **without Docker files on purpose**, to test the feature below |
 | TextScope | Counts words, characters, lines and paragraphs |
+
+**Test the Dockerfile suggestion.** SpendBook has no Dockerfile and no Compose
+file. Open the graph, point at SpendBook, choose **Suggest a Dockerfile**, read
+and approve the suggestion, then launch it.
 
 **The data is real.** Status, health, CPU, memory, logs and checks are read
 live from Docker for the apps actually running. Nothing is mocked.

@@ -1,0 +1,10 @@
+{
+  "name": "spendbook",
+  "version": "1.0.0",
+  "description": "Track expenses and see the total for each category. It has no Docker files on purpose, to test the Dockerfile suggestion.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test server.test.js"
+  }
+}

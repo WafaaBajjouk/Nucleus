@@ -18,7 +18,7 @@ export function initGraphSelection(state) {
     const deployment = !project.composeFile
       ? project.dockerfile
         ? 'Dockerfile found; a Compose file is generated at launch.'
-        : 'No Compose file or Dockerfile found.'
+        : 'No Dockerfile found; Nucleus can suggest one.'
       : project.launchable === false
         ? 'Compose found; launch is unavailable.'
         : `Compose: ${project.composeFile}.`;

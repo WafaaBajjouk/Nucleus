@@ -63,7 +63,22 @@ async function handleInstanceRequest(request, response, instances) {
         json(400, { error: 'A projectId is required.' });
         return true;
       }
-      json(202, await instances.launch(data.projectId, data.requestId));
+      const { approval } = data;
+      if (
+        approval !== undefined &&
+        (typeof approval !== 'object' ||
+          !approval ||
+          !Number.isInteger(approval.port) ||
+          typeof approval.start !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(approval.sha256))
+      ) {
+        json(400, { error: 'The approval is not complete.' });
+        return true;
+      }
+      json(
+        202,
+        await instances.launch(data.projectId, data.requestId, approval),
+      );
     } else if (
       pathname === '/api/instances/cleanup' &&
       request.method === 'POST'

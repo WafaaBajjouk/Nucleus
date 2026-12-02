@@ -85,6 +85,9 @@ function generateCompose(dockerfile, sourceDirectory) {
       'The Dockerfile has no HEALTHCHECK. Nucleus generates a Compose file only when it can check the app is healthy.',
     );
 
+  // Compose reads $ as a variable; $$ keeps it as written.
+  healthcheck.test = healthcheck.test.map((part) => part.replaceAll('$', '$$$$'));
+
   return {
     services: {
       app: {

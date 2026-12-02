@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { generateCompose } = require('./compose-generator.cjs');
+const { suggestDockerfile } = require('./dockerfile-suggester.cjs');
 
 const execute = promisify(execFile);
 const supported = {
@@ -186,12 +187,19 @@ async function validateComposeConfig(config, instanceId, source, expectedPort) {
     )
       throw reject();
     const context = path.resolve(source, build.context);
-    const contextReal = await fs.realpath(context);
+    const missing = (what) => (error) => {
+      throw error.code === 'ENOENT'
+        ? failure(`The Compose file needs ${what}, but it is missing.`)
+        : error;
+    };
+    const contextReal = await fs
+      .realpath(context)
+      .catch(missing('a build folder'));
     if (!isWithin(source, contextReal)) throw reject();
     if (build.dockerfile) {
-      const dockerfileReal = await fs.realpath(
-        path.resolve(contextReal, build.dockerfile),
-      );
+      const dockerfileReal = await fs
+        .realpath(path.resolve(contextReal, build.dockerfile))
+        .catch(missing(`the file "${path.basename(build.dockerfile)}"`));
       if (!isWithin(source, dockerfileReal)) throw reject();
     }
   }
@@ -541,13 +549,14 @@ function createInstances({
 
   // A retry with the same requestId returns the first instance instead of
   // launching a second one (L16 Q3: a timeout does not say if it happened).
-  async function launch(projectId, requestId) {
-    if (requestId === undefined) return createLaunch(projectId);
+  async function launch(projectId, requestId, approval) {
+    if (requestId === undefined)
+      return createLaunch(projectId, undefined, approval);
     if (typeof requestId !== 'string' || !requestPattern.test(requestId))
       throw failure('Invalid requestId.');
     if (!requests.has(requestId)) {
       const pending = findRequest(requestId).then(
-        (existing) => existing || createLaunch(projectId, requestId),
+        (existing) => existing || createLaunch(projectId, requestId, approval),
       );
       requests.set(requestId, pending);
       pending.catch(() => requests.delete(requestId));
@@ -574,25 +583,55 @@ function createInstances({
     return null;
   }
 
-  async function createLaunch(projectId, requestId) {
+  // Build again what was shown and compare: only the approved text may run.
+  async function approvedLaunch(sourceDirectory, approval) {
+    const sourceReal = await fs.realpath(sourceDirectory);
+    const approved = await suggestDockerfile(sourceReal, {
+      port: approval.port,
+      start: approval.start,
+    });
+    if (!approved.supported || approved.sha256 !== approval.sha256)
+      throw failure(
+        'The suggestion has changed since you approved it. Review it again.',
+        409,
+      );
+    const generatedCompose = generateCompose(approved.dockerfile, sourceReal);
+    // Kept inside the Compose file, so the project folder is not changed.
+    generatedCompose.services.app.build = {
+      context: sourceReal,
+      dockerfile_inline: approved.dockerfile.replaceAll('$', '$$$$'),
+    };
+    return { approved, generatedCompose };
+  }
+
+  async function createLaunch(projectId, requestId, approval) {
     let project;
     let name;
     if (typeof projectId === 'string' && projectId.startsWith('example:')) {
       name = projectId.slice('example:'.length);
-      if (!Object.hasOwn(supported, name))
-        throw failure('Select a supported project.');
       const { listExamples } = require('../models/example-catalogue.cjs');
       const example = (await listExamples(path.join(root, 'examples'))).find(
-        (item) => item.id === projectId && item.composeFile,
+        (item) => item.id === projectId,
       );
-      if (!example)
+      if (!example) throw failure('Select a supported project.');
+      const sourceDirectory = path.join(root, 'examples', name);
+      if (example.composeFile && Object.hasOwn(supported, name)) {
+        project = {
+          ...example,
+          sourceDirectory,
+          port: supported[name].port,
+          variable: supported[name].variable,
+        };
+      } else if (!example.composeFile && !example.dockerfile && approval) {
+        project = {
+          ...example,
+          sourceDirectory,
+          port: null,
+          ...(await approvedLaunch(sourceDirectory, approval)),
+        };
+      } else {
         throw failure('Project does not have a supported Compose file.');
-      project = {
-        ...example,
-        sourceDirectory: path.join(root, 'examples', name),
-        port: supported[name].port,
-        variable: supported[name].variable,
-      };
+      }
     } else if (
       typeof projectId === 'string' &&
       /^repository:[a-f0-9-]{36}$/.test(projectId)
@@ -601,15 +640,21 @@ function createInstances({
         listPublicRepositories,
       } = require('../models/public-repository-catalogue.cjs');
       const imported = (await listPublicRepositories(root)).find(
-        (item) =>
-          item.id === projectId && (item.composeFile || item.dockerfile),
+        (item) => item.id === projectId && !item.damaged,
       );
-      if (!imported)
+      const own = imported?.composeFile || imported?.dockerfile;
+      if (!imported || (!own && !approval))
         throw failure('Project needs a Compose file or a Dockerfile.');
       name = imported.name;
       const sourceDirectory = path.join(root, imported.directory);
       let generatedCompose = null;
-      if (!imported.composeFile) {
+      let approved = null;
+      if (!own) {
+        ({ approved, generatedCompose } = await approvedLaunch(
+          sourceDirectory,
+          approval,
+        ));
+      } else if (!imported.composeFile) {
         const sourceReal = await fs.realpath(sourceDirectory);
         const dockerfileReal = await fs.realpath(
           path.join(sourceReal, 'Dockerfile'),
@@ -629,6 +674,7 @@ function createInstances({
         imported: true,
         port: null,
         generatedCompose,
+        approved,
       };
     } else {
       throw failure('Select a supported project.');
@@ -650,6 +696,15 @@ function createInstances({
       url: null,
       image: null,
       ...(requestId ? { requestId } : {}),
+      ...(project.approved
+        ? {
+            approved: {
+              type: project.approved.type,
+              dockerfile: project.approved.dockerfile,
+              sha256: project.approved.sha256,
+            },
+          }
+        : {}),
     };
     const job = { step: 1, cancelled: false, closed: false };
     active.set(record.id, job);
@@ -660,7 +715,13 @@ function createInstances({
       active.delete(record.id);
       throw error;
     }
-    activity.record('launched', record);
+    activity.record(
+      'launched',
+      record,
+      project.approved
+        ? `With an approved suggested Dockerfile (${project.approved.type}).`
+        : '',
+    );
     job.done = deploy(record, project, job);
     job.done
       .then(() => {

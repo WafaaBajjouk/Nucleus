@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SpendBook</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>SpendBook</h1>
+      <p class="total">Total spent: <strong id="total">…</strong></p>
+      <form id="form">
+        <label>Description <input id="label" maxlength="60" required /></label>
+        <label>Amount (€) <input id="amount" inputmode="decimal" required /></label>
+        <label>Category <select id="category"></select></label>
+        <button>Add expense</button>
+      </form>
+      <p id="message" role="status"></p>
+      <h2>By category</h2>
+      <ul id="totals"></ul>
+      <h2>Expenses</h2>
+      <ul id="list"></ul>
+    </main>
+  </body>
+</html>
