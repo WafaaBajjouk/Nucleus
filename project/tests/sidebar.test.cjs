@@ -46,6 +46,17 @@ test('each sidebar link is marked when its page or section is open', () => {
   Object.assign(location, { pathname: '/add-project.html', hash: '' });
   change();
   assert.deepEqual(marked(), ['add-project.html']);
+  location.pathname = '/graph.html';
+  change();
+  assert.deepEqual(marked(), ['graph.html']);
+  location.pathname = '/suggest.html';
+  change();
+  assert.deepEqual(marked(), ['./#projects']);
+});
+
+test('every page has the sidebar', () => {
+  for (const name of fs.readdirSync(path.join(__dirname, '../views/pages')))
+    assert.ok(read(`views/pages/${name}`).includes('section:sidebar'), name);
 });
 
 test('every dashboard section in the sidebar exists', () => {

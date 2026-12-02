@@ -5,9 +5,12 @@ export function initSidebarNavigation() {
 
   function mark() {
     const { pathname, hash } = window.location;
-    const target = pathname.endsWith('/add-project.html')
-      ? 'add-project.html'
-      : dashboardSections.includes(hash)
+    const page = pathname.split('/').pop();
+    const target = ['add-project.html', 'graph.html'].includes(page)
+      ? page
+      : page === 'suggest.html'
+        ? './#projects'
+        : dashboardSections.includes(hash)
         ? `./${hash}`
         : './';
     for (const link of links) {

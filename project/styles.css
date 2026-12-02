@@ -874,6 +874,12 @@ code {
   flex-direction: column;
   background: var(--bg);
 }
+.graph-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
 .graph-toolbar {
   display: flex;
   align-items: center;

@@ -4,8 +4,10 @@ import { initGraphToolbar } from './scripts/graph/toolbar.js';
 import { initGraphImport } from './scripts/graph/import.js';
 import { initNodeDetails } from './scripts/graph/details.js';
 import { initGraphLaunch } from './scripts/graph/launch.js';
+import { initSidebarNavigation } from './scripts/sidebar-navigation.js';
 import { initDockerReadiness } from './scripts/docker-readiness.js';
 
+initSidebarNavigation();
 const graph = document.querySelector('#project-graph');
 const state = {
   graph,
