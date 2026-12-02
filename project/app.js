@@ -5,7 +5,13 @@ import { initDockerReadiness } from './scripts/docker-readiness.js';
 import { initSidebarNavigation } from './scripts/sidebar-navigation.js';
 
 initSidebarNavigation();
-initProjectCatalogue();
-initInstanceOverview();
-initActivity();
+// Sections grow as their data arrives, so a linked one is found again after.
+Promise.allSettled([
+  initProjectCatalogue(),
+  initInstanceOverview(),
+  initActivity(),
+]).then(() => {
+  const id = window.location.hash.slice(1);
+  if (id) document.getElementById(id)?.scrollIntoView();
+});
 initDockerReadiness();

@@ -1356,6 +1356,10 @@ code {
   color: var(--status-down);
 }
 
+.activity,
+.instance-overview {
+  scroll-margin-top: 24px;
+}
 .activity {
   margin: 24px 0;
   padding: 0 22px 20px;
