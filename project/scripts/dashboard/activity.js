@@ -7,6 +7,7 @@ const labels = {
   failed: 'Problem',
   removed: 'Removed',
   project: 'Project',
+  cancelled: 'Launch cancelled',
 };
 
 export function initActivity() {

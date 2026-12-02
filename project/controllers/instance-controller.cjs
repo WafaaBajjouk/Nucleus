@@ -112,7 +112,7 @@ async function handleInstanceRequest(request, response, instances) {
       }
       json(200, await instances.logs(id));
     } else if (
-      /^\/api\/instances\/[^/]+\/(stop|start|verify)$/.test(pathname) &&
+      /^\/api\/instances\/[^/]+\/(stop|start|verify|cancel)$/.test(pathname) &&
       request.method === 'POST'
     ) {
       const [, , , id, action] = pathname.split('/');
@@ -148,7 +148,7 @@ async function handleInstanceRequest(request, response, instances) {
           ? 'GET, HEAD'
           : pathname === '/api/instances'
             ? 'GET, HEAD, POST'
-            : /\/(stop|start|verify|cleanup)$/.test(pathname)
+            : /\/(stop|start|verify|cancel|cleanup)$/.test(pathname)
               ? 'POST'
               : /\/logs$/.test(pathname)
                 ? 'GET, HEAD'

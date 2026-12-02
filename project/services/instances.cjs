@@ -241,7 +241,8 @@ function createInstances({
   const runDocker =
     run || ((args, options) => execute(dockerExecutable, args, options));
   const directory = path.join(root, '.nucleus', 'instances');
-  const active = new Set();
+  // Launches run by this process: id -> { step, cancelled, closed, child, done }.
+  const active = new Map();
   // `docker stats` samples for 1-2 s, so it never blocks the list: the list
   // shows the last measurement and one background call refreshes them all.
   const metricsCache = new Map(); // container id prefix -> { cpuPercent, memoryUsage }
@@ -343,7 +344,48 @@ function createInstances({
     }
   }
 
-  async function deploy(record, project) {
+  // Cancelling ends the running Docker command and waits for it to exit, so
+  // it cannot create anything after the cleanup.
+  async function runStep(job, step, args, runOptions) {
+    const stopIfCancelled = () => {
+      if (job.cancelled) throw failure('Launch cancelled.', 409);
+    };
+    stopIfCancelled();
+    job.step = step;
+    const command = runDocker(args, runOptions);
+    job.child = command.child;
+    try {
+      const result = await command;
+      stopIfCancelled();
+      return result;
+    } catch (error) {
+      stopIfCancelled();
+      throw error;
+    } finally {
+      job.child = null;
+    }
+  }
+
+  async function cancel(id) {
+    if (!validId.test(id)) throw failure('Unknown instance.', 404);
+    const job = active.get(id);
+    if (!job || job.closed)
+      throw failure('This launch is not in progress here.', 409);
+    if (!job.cancelled) {
+      job.cancelled = true;
+      const { child } = job;
+      if (child) {
+        child.kill('SIGTERM');
+        const force = setTimeout(() => child.kill('SIGKILL'), 10000);
+        job.done.catch(() => {}).finally(() => clearTimeout(force));
+      }
+    }
+    await job.done;
+    const record = await read(id);
+    return { id, status: record.status, message: record.message };
+  }
+
+  async function deploy(record, project, job) {
     let deploymentStarted = false;
     let stage = 'Docker engine';
     const source = project.sourceDirectory;
@@ -376,7 +418,9 @@ function createInstances({
       const readiness = await engineStatus();
       if (!readiness.ready) throw failure(readiness.message, 503);
       stage = 'Compose configuration';
-      const { stdout } = await runDocker(
+      const { stdout } = await runStep(
+        job,
+        2,
         [
           'compose',
           '-p',
@@ -407,7 +451,9 @@ function createInstances({
       record.image = service.image || `${record.id}-app`;
       deploymentStarted = true;
       stage = 'image build and health check';
-      await runDocker(
+      await runStep(
+        job,
+        3,
         compose(
           record.id,
           composeFile,
@@ -419,7 +465,9 @@ function createInstances({
         ),
         options,
       );
-      const { stdout: portOutput } = await runDocker(
+      const { stdout: portOutput } = await runStep(
+        job,
+        4,
         compose(
           record.id,
           composeFile,
@@ -433,6 +481,7 @@ function createInstances({
       if (!match || Number(match[1]) < 1 || Number(match[1]) > 65535)
         throw failure('Docker did not return a valid local application port.');
 
+      job.closed = true;
       record.status = 'ready';
       record.url = `http://127.0.0.1:${match[1]}`;
       record.message = 'Application started successfully.';
@@ -476,7 +525,11 @@ function createInstances({
       try {
         await save(record);
         activity.record(
-          record.status === 'ready' ? 'ready' : 'failed',
+          record.status === 'ready'
+            ? 'ready'
+            : job.cancelled && record.status === 'failed'
+              ? 'cancelled'
+              : 'failed',
           record,
           record.message,
         );
@@ -598,7 +651,8 @@ function createInstances({
       image: null,
       ...(requestId ? { requestId } : {}),
     };
-    active.add(record.id);
+    const job = { step: 1, cancelled: false, closed: false };
+    active.set(record.id, job);
     try {
       await fs.mkdir(location(record.id), { recursive: true });
       await save(record);
@@ -607,7 +661,8 @@ function createInstances({
       throw error;
     }
     activity.record('launched', record);
-    deploy(record, project)
+    job.done = deploy(record, project, job);
+    job.done
       .then(() => {
         if (autoVerify && record.status === 'ready')
           return verify(record.id, { automatic: true }).catch(() => {});
@@ -725,12 +780,16 @@ function createInstances({
             !active.has(record.id) &&
             launchIsOld(record);
           if (interrupted && runtimeStatus !== 'up') runtimeStatus = 'failed';
+          const job = active.get(record.id);
           return {
             id: record.id,
             projectId: record.projectId,
             name: record.name,
             createdAt: record.createdAt,
             status: record.status,
+            progress: job
+              ? { step: job.step, cancelling: job.cancelled }
+              : null,
             lastCheck: record.lastCheck || null,
             url:
               runtimeStatus === 'up' &&
@@ -1084,6 +1143,7 @@ function createInstances({
   }
 
   return {
+    cancel,
     cleanup,
     engineStatus,
     launch,

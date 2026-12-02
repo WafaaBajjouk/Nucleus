@@ -453,3 +453,25 @@ test('filters narrow the list; Remove stopped asks first and sends only what was
     '1 removed. 1 kept: It is not stopped, so it was kept.',
   );
 });
+
+test('a launching row shows its step and Cancel instead of Remove', async () => {
+  const starting = (progress) => ({ id: 'a', name: 'TaskNest', runtimeStatus: 'starting', status: 'starting', createdAt: new Date(Date.now() - 42000).toISOString(), message: 'Building…', progress });
+  const read = async (progress) => {
+    const { nodes, init } = dashboard([starting(progress)]);
+    await init();
+    const row = nodes['#instance-list'].children[0];
+    const has = (name) => row.children.find((child) => String(child.className).includes(name));
+    return {
+      text: row.children[1].children.find((child) => child.className === 'instance-message').textContent,
+      cancel: has('instance-cancel'),
+      remove: has('instance-remove'),
+    };
+  };
+  const running = await read({ step: 3, cancelling: false });
+  assert.match(running.text, /^Step 3 of 4 · Building the image and waiting for the health check · 4[23] s$/);
+  assert.equal(running.cancel.disabled, false);
+  assert.equal(running.remove, undefined);
+  const stopping = await read({ step: 3, cancelling: true });
+  assert.match(stopping.text, /^Cancelling and cleaning up/);
+  assert.equal(stopping.cancel.disabled, true);
+});

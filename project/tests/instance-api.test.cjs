@@ -239,3 +239,12 @@ test('cleanup needs local JSON and valid instance ids', async () => {
   assert.equal((await send('{}', { origin: 'https://example.com' })).status, 403);
   assert.deepEqual(seen, [[id]]);
 });
+
+test('cancel dispatches to the manager and needs local JSON', async () => {
+  const id = 'nucleus-11111111-1111-4111-8111-111111111111';
+  const manager = { cancel: async (value) => ({ id: value, status: 'failed' }) };
+  const url = `/api/instances/${id}/cancel`;
+  assert.equal((await request({ url, body: '{}', manager })).body.id, id);
+  assert.equal((await request({ url, manager, headers: { 'content-type': 'text/plain' } })).status, 415);
+  assert.equal((await request({ url, manager, headers: { origin: 'https://example.com' } })).status, 403);
+});

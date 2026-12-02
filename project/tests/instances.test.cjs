@@ -926,3 +926,103 @@ test('each action is noted once; automatic checks are noted only when they bring
   await manager.remove(id);
   assert.deepEqual(events.slice(2), ['failed', 'checked', 'checked', 'stopped', 'started', 'removed'].map((kind) => `${kind} TaskNest`));
 });
+
+// A Docker command that runs until it is killed, like a long build.
+function longCommand(when) {
+  const state = { killed: 0, exited: false };
+  const run = (args) => {
+    if (!when(args)) return undefined;
+    let end;
+    const promise = new Promise((resolve, reject) => (end = reject));
+    promise.child = {
+      kill() {
+        state.killed++;
+        setTimeout(() => {
+          state.exited = true;
+          end(Error('killed'));
+        }, 20);
+      },
+    };
+    state.started?.();
+    return promise;
+  };
+  return { state, run };
+}
+
+async function launchWith(t, command) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'nucleus-cancel-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const project = path.join(root, 'examples', 'TaskNest');
+  await fs.mkdir(project, { recursive: true });
+  await fs.writeFile(path.join(project, 'compose.yaml'), 'services: {}');
+  await fs.writeFile(path.join(project, 'package.json'), '{"version":"1.0.0"}');
+  const calls = [];
+  const events = [];
+  const begun = new Promise((resolve) => (command.state.started = resolve));
+  const manager = createInstances({
+    root,
+    activity: { record: (kind) => events.push(kind) },
+    run(args, options) {
+      calls.push({ args, exited: command.state.exited });
+      const long = command.run(args);
+      if (long) return long;
+      if (args.includes('config'))
+        return Promise.resolve({
+          stdout: JSON.stringify({
+            services: { app: { build: { context: options.cwd }, healthcheck, ports: [{ target: 3000 }] } },
+          }),
+        });
+      if (args.includes('down') && command.state.downFails) return Promise.reject(Error('engine stopped'));
+      return Promise.resolve({ stdout: args.includes('ps') ? '[]' : '' });
+    },
+  });
+  const { id } = await manager.launch('example:TaskNest');
+  await begun;
+  return { manager, id, calls, events };
+}
+
+test('a launch shows its step; cancelling waits for Docker to exit, then cleans up', async (t) => {
+  const command = longCommand((args) => args.includes('up'));
+  const { manager, id, calls, events } = await launchWith(t, command);
+  assert.deepEqual((await manager.list())[0].progress, { step: 3, cancelling: false });
+
+  const results = await Promise.all([manager.cancel(id), manager.cancel(id)]);
+  assert.equal(command.state.killed, 1);
+  assert.equal(results[0].status, 'failed');
+  assert.equal(results[0].message, 'Launch cancelled. Partial deployment removed.');
+  const down = calls.filter((call) => call.args.includes('down'));
+  assert.equal(down.length, 1);
+  assert.equal(down[0].args[2], id);
+  assert.equal(down[0].exited, true);
+  assert.deepEqual(events, ['launched', 'cancelled']);
+  const [item] = await manager.list();
+  assert.equal(item.runtimeStatus, 'failed');
+  assert.equal(item.progress, null);
+  await assert.rejects(manager.cancel(id), { status: 409 });
+  await manager.remove(id);
+});
+
+test('cancelling before anything is started needs no cleanup', async (t) => {
+  const { manager, id, calls } = await launchWith(t, longCommand((args) => args.includes('config')));
+  assert.equal((await manager.cancel(id)).message, 'Launch cancelled.');
+  assert.ok(!calls.some((call) => call.args.includes('up') || call.args.includes('down')));
+});
+
+test('a cancel whose cleanup fails says so', async (t) => {
+  const command = longCommand((args) => args.includes('up'));
+  command.state.downFails = true;
+  const { manager, id, events } = await launchWith(t, command);
+  const result = await manager.cancel(id);
+  assert.equal(result.status, 'cleanup-needed');
+  assert.match(result.message, /Cleanup failed/);
+  assert.deepEqual(events, ['launched', 'failed']);
+});
+
+test('a finished or unknown launch cannot be cancelled', async (t) => {
+  const { calls, manager, settled } = await fixture(t);
+  const { id } = await manager.launch('example:TaskNest');
+  await settled(id);
+  await assert.rejects(manager.cancel(id), { status: 409 });
+  await assert.rejects(manager.cancel('nucleus-not-real'), { status: 404 });
+  assert.ok(!calls.some((call) => call.args.includes('down')));
+});

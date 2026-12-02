@@ -86,6 +86,20 @@ const groups = {
   stopped: (instance) => ['down', 'failed'].includes(instance.runtimeStatus),
 };
 
+const launchSteps = [
+  'Checking Docker',
+  'Checking the project configuration',
+  'Building the image and waiting for the health check',
+  'Reading the app address',
+];
+
+function progressText({ progress, createdAt }) {
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(createdAt)) / 1000));
+  return progress.cancelling
+    ? `Cancelling and cleaning up… · ${seconds} s`
+    : `Step ${progress.step} of ${launchSteps.length} · ${launchSteps[progress.step - 1]} · ${seconds} s`;
+}
+
 export function initInstanceOverview() {
   const list = document.querySelector('#instance-list');
   const status = document.querySelector('#instance-status');
@@ -360,7 +374,9 @@ export function initInstanceOverview() {
         if (instance.message) {
           const message = document.createElement('small');
           message.className = 'instance-message';
-          message.textContent = instance.message;
+          message.textContent = instance.progress
+            ? progressText(instance)
+            : instance.message;
           details.append(message);
         }
         if (instance.lastCheck) {
@@ -485,6 +501,35 @@ export function initInstanceOverview() {
           if (openLogs.has(instance.id)) render(lastInstances);
         });
         row.append(logsButton);
+        if (instance.progress) {
+          const cancel = document.createElement('button');
+          cancel.className = 'instance-cancel instance-control';
+          cancel.type = 'button';
+          cancel.textContent = 'Cancel';
+          cancel.disabled = instance.progress.cancelling;
+          cancel.addEventListener('click', async () => {
+            cancel.disabled = true;
+            cancel.textContent = 'Cancelling…';
+            let outcome;
+            try {
+              const response = await fetch(`/api/instances/${instance.id}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}',
+              });
+              const result = await response.json();
+              if (!response.ok)
+                throw new Error(result.error || 'Could not cancel the launch.');
+              outcome = `${instance.name}: ${result.message}`;
+            } catch (error) {
+              outcome = error.message;
+            }
+            await refresh();
+            status.textContent = outcome;
+          });
+          row.append(cancel);
+          return row;
+        }
         const remove = document.createElement('button');
         remove.className = 'instance-remove';
         remove.type = 'button';
