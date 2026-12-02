@@ -601,6 +601,23 @@ function createInstances({
     return { ...record };
   }
 
+  // One damaged record must not hide every other instance.
+  const damagedItem = (id) => ({
+    id,
+    projectId: null,
+    name: 'Damaged instance',
+    createdAt: null,
+    status: 'damaged',
+    lastCheck: null,
+    url: null,
+    image: null,
+    runtimeStatus: 'unknown',
+    health: 'unknown',
+    metrics: null,
+    metricsMessage: null,
+    message: 'This record is damaged. Remove it and launch again.',
+  });
+
   async function list() {
     let entries;
     try {
@@ -614,7 +631,14 @@ function createInstances({
       entries
         .filter((entry) => entry.isDirectory() && validId.test(entry.name))
         .map(async (entry) => {
-          const record = await read(entry.name);
+          let record;
+          try {
+            record = await read(entry.name);
+          } catch (error) {
+            // No record yet: a launch is being created, or a removal is ending.
+            if (error.status === 404) return null;
+            return damagedItem(entry.name);
+          }
           let runtimeStatus = record.status === 'failed' ? 'failed' : 'unknown';
           let health = 'unknown';
           let metrics = null;
@@ -678,6 +702,13 @@ function createInstances({
               if (error.code !== 'ENOENT') runtimeStatus = 'unknown';
             }
           }
+          // A launch takes minutes at most. An older one that no process is
+          // running was cut off, for example because Nucleus was stopped.
+          const interrupted =
+            record.status === 'starting' &&
+            !active.has(record.id) &&
+            Date.now() - Date.parse(record.createdAt) > 10 * 60 * 1000;
+          if (interrupted && runtimeStatus !== 'up') runtimeStatus = 'failed';
           return {
             id: record.id,
             projectId: record.projectId,
@@ -697,16 +728,18 @@ function createInstances({
             metrics,
             metricsMessage,
             message:
-              runtimeStatus === 'unknown'
-                ? 'Docker status unavailable.'
-                : record.message,
+              interrupted
+                ? 'This launch was interrupted. Remove it and launch again.'
+                : runtimeStatus === 'unknown'
+                  ? 'Docker status unavailable.'
+                  : record.message,
           };
         }),
     );
     refreshMetrics(runningIds);
-    return records.sort((a, b) =>
-      (b.createdAt || '').localeCompare(a.createdAt || ''),
-    );
+    return records
+      .filter(Boolean)
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   }
 
   // Stop and start act on one instance only and keep its data. A start passes
@@ -939,13 +972,16 @@ function createInstances({
       throw failure('Instance operation is still in progress.', 409);
     busy.set(id, 'removing');
     try {
-      const record = await read(id);
+      // A damaged record can still be removed: only the valid id is needed.
+      await read(id).catch((error) => {
+        if (error.status === 404) throw error;
+      });
       const composeFile = path.join(location(id), 'compose.json');
       try {
         await fs.access(composeFile);
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
-        await fs.rm(location(record.id), { recursive: true, force: true });
+        await fs.rm(location(id), { recursive: true, force: true });
         return;
       }
       try {
@@ -967,7 +1003,7 @@ function createInstances({
           503,
         );
       }
-      await fs.rm(location(record.id), { recursive: true, force: true });
+      await fs.rm(location(id), { recursive: true, force: true });
     } finally {
       busy.delete(id);
     }

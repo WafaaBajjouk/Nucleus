@@ -808,3 +808,45 @@ test('verifyAll checks every running ready app; autoVerify checks a new launch',
   }
   assert.equal(item.lastCheck.passed, true);
 });
+
+test('one damaged record does not hide the other instances and can be removed', async (t) => {
+  const { root, manager, settled } = await fixture(t);
+  const good = await manager.launch('example:TaskNest');
+  await settled(good.id);
+  const bad = 'nucleus-55555555-5555-4555-8555-555555555555';
+  const empty = 'nucleus-66666666-6666-4666-8666-666666666666';
+  const base = path.join(root, '.nucleus/instances');
+  await fs.mkdir(path.join(base, bad));
+  await fs.writeFile(path.join(base, bad, 'instance.json'), '{"id": "nucl');
+  await fs.mkdir(path.join(base, empty)); // a launch that is being created
+
+  const listed = await manager.list();
+  assert.deepEqual(listed.map((item) => item.id).sort(), [bad, good.id].sort());
+  const damaged = listed.find((item) => item.id === bad);
+  assert.equal(damaged.runtimeStatus, 'unknown');
+  assert.match(damaged.message, /record is damaged/);
+  await manager.remove(bad);
+  assert.deepEqual((await manager.list()).map((item) => item.id), [good.id]);
+});
+
+test('a launch interrupted by a Nucleus stop is reported, not left unexplained', async (t) => {
+  const { root, manager } = await fixture(t);
+  const write = async (id, createdAt) => {
+    const directory = path.join(root, '.nucleus/instances', id);
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(
+      path.join(directory, 'instance.json'),
+      JSON.stringify({ id, projectId: 'example:TaskNest', name: 'TaskNest', status: 'starting', createdAt, message: 'Building…', url: null }),
+    );
+  };
+  const old = 'nucleus-77777777-7777-4777-8777-777777777777';
+  const recent = 'nucleus-88888888-8888-4888-8888-888888888888';
+  await write(old, '2026-11-02T10:00:00.000Z');
+  await write(recent, new Date().toISOString());
+  const listed = await manager.list();
+  const oldItem = listed.find((item) => item.id === old);
+  assert.equal(oldItem.runtimeStatus, 'failed');
+  assert.match(oldItem.message, /interrupted/);
+  // Another Nucleus process may still be launching a recent one.
+  assert.equal(listed.find((item) => item.id === recent).runtimeStatus, 'unknown');
+});
