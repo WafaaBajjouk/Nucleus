@@ -11,8 +11,8 @@ Nucleus runs on your computer for one user, with no accounts.
 
 ## Demo workspace
 
-Nucleus ships with a demo workspace of five small projects built to show
-it working. You can also import public GitHub repositories.
+The five demo projects below are there the first time you start Nucleus.
+They do not run until you launch them.
 
 | Demo project | What it does |
 |---|---|
@@ -31,17 +31,32 @@ live from Docker for the apps actually running. Nothing is mocked.
 
 ## Run
 
-Requires Node.js 22.5+. Git is needed to import repositories. Docker Compose
-and a running engine are needed to launch them. The application lives in
-`project/`:
+You need Node.js 22.5+, Docker with Compose (to launch apps) and Git (to add
+projects).
 
 ```sh
-cd project
+git clone https://github.com/WafaaBajjouk/Nucleus.git
+cd Nucleus/project
 npm install
 npm start
 ```
 
-Open http://localhost:8000. Browsing works without Docker.
+Open http://localhost:8000. Browsing works without Docker. Dark mode is the
+default.
+
+## Add a project
+
+Choose **Add project** and paste a GitHub link. The repository must be
+**public** and have one of these in its main folder:
+
+| It has | What it needs |
+|---|---|
+| A Compose file | One service called `app`, one port, a health check |
+| A Dockerfile | One `EXPOSE` port and a `HEALTHCHECK` |
+| No Docker files | Nucleus can suggest a Dockerfile for Node.js (npm), Flask, FastAPI and HTML projects |
+
+Read the code first: launching runs it in Docker. Nothing starts until you
+launch it.
 
 Node is pinned in `project/.nvmrc`. The example images name their base image
 by digest (`node:22-alpine@sha256:…`), so a rebuild uses the same base.
@@ -61,10 +76,7 @@ flowchart LR
     Core <--> Records["Local instance records"]
 ```
 
-The server binds to loopback. Imported projects need a supported root Compose
-file with one `app` service, one TCP port and a healthcheck. Without a Compose
-file, a root Dockerfile with one `EXPOSE` port and a `HEALTHCHECK` is enough:
-Nucleus generates the Compose file at launch. Review their code before launch. An instance is reported ready only after its health check
+The server can be reached only from this computer. An instance is reported ready only after its health check
 passes, also after a stop and start. Docker status and resource figures are refreshed periodically; they
 are not continuous monitoring.
 

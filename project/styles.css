@@ -1469,3 +1469,15 @@ code {
 .project-card .project-link + .project-link {
   margin-left: 12px;
 }
+
+.add-project-note h2 {
+  color: var(--text);
+  font-size: 16px;
+}
+.add-project-note p,
+.add-project-note ul {
+  margin: 8px 0;
+}
+.add-project-note strong {
+  color: var(--text);
+}

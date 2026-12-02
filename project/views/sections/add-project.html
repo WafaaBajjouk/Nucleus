@@ -3,9 +3,7 @@
     <div>
       <div class="eyebrow">DEMO WORKSPACE</div>
       <h1 id="add-project-title">Add a project</h1>
-      <p>
-        Import a public GitHub repository into the Nucleus demo workspace.
-      </p>
+      <p>Add a public GitHub repository. It becomes a new node in the graph.</p>
     </div>
     <a class="button" href="./">← Back to projects</a>
   </div>
@@ -24,18 +22,34 @@
       />
       <button class="button primary" type="submit">Add repository</button>
     </div>
-    <small
-      >Public GitHub repositories only. No token is needed. Git must be
-      installed. The repository source is stored on this computer.</small
-    >
+    <small>No GitHub account is needed. Git must be installed.</small>
     <p class="project-status" id="repository-status" role="status"></p>
     <a class="button" id="repository-graph-link" href="graph.html" hidden
       >View project graph →</a
     >
   </form>
-  <p class="add-project-note">
-    Repositories with a Compose file can be launched if their configuration
-    passes Nucleus checks. Launching runs repository code in Docker; review it
-    before starting. The five demo projects remain available.
-  </p>
+  <div class="add-project-note">
+    <h2>Before you add a project</h2>
+    <p><strong>1. The repository must be public.</strong> Private ones do not work.</p>
+    <p><strong>2. It needs one of these in its main folder:</strong></p>
+    <ul>
+      <li>
+        <strong>A Compose file</strong> with one service called
+        <code>app</code>, one port and a health check.
+      </li>
+      <li>
+        <strong>A Dockerfile</strong> with one <code>EXPOSE</code> port and a
+        <code>HEALTHCHECK</code>.
+      </li>
+      <li>
+        <strong>No Docker files?</strong> Nucleus can suggest a Dockerfile for
+        Node.js (npm), Flask, FastAPI and HTML projects.
+      </li>
+    </ul>
+    <p>
+      <strong>3. Read the code first.</strong> Launching runs it in Docker. Add
+      only projects you trust.
+    </p>
+    <p>Nothing starts when you add a project. You launch it yourself.</p>
+  </div>
 </section>
