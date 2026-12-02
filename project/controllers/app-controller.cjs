@@ -2,6 +2,7 @@ const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 const { handleInstanceRequest } = require('./instance-controller.cjs');
 const { renderPage } = require('../views/page-renderer.cjs');
+const { currentRelease } = require('../services/release.cjs');
 
 const routes = {
   '/': ['views/pages/index.html', 'text/html; charset=utf-8', true],
@@ -126,6 +127,10 @@ function createAppController({
       return;
     }
 
+    // Process health only: it does not check Docker or any launched app.
+    if (pathname === '/health') return json(200, { status: 'ok' });
+    if (pathname === '/version') return json(200, currentRelease(root));
+
     const route = Object.hasOwn(routes, pathname) ? routes[pathname] : null;
     if (!route) {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -136,7 +141,7 @@ function createAppController({
     try {
       const [filename, contentType, isView] = route;
       const content = isView
-        ? await renderPage(path.basename(filename))
+        ? await renderPage(path.basename(filename), currentRelease(root))
         : await readFile(path.join(root, filename));
       response.writeHead(200, {
         'Content-Type': contentType,

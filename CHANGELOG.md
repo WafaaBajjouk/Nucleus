@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- `/health` and `/version`; the page footer shows the running version.
+- One check command, a release file with a SHA-256, and a smoke check.
+- A damaged record no longer breaks the dashboard; interrupted launches
+  are reported.
+
 ## 1.2.0
 
 - Dashboard charts: CPU and memory by running app, with hover tooltips.

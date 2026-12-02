@@ -17,7 +17,7 @@ const sections = new Set([
   'add-project',
 ]);
 
-async function renderPage(filename) {
+async function renderPage(filename, { version, revision }) {
   const template = await readFile(path.join(pageDirectory, filename), 'utf8');
   const markers = [...template.matchAll(/<!-- section:([a-z-]+) -->/g)];
   const contents = await Promise.all(
@@ -28,7 +28,9 @@ async function renderPage(filename) {
   );
   let index = 0;
   return Buffer.from(
-    template.replace(/<!-- section:([a-z-]+) -->/g, () => contents[index++]),
+    template
+      .replace(/<!-- section:([a-z-]+) -->/g, () => contents[index++])
+      .replace('<!-- release -->', `v${version} · ${revision.slice(0, 7)}`),
   );
 }
 

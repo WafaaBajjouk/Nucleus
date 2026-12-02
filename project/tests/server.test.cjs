@@ -175,3 +175,14 @@ test('retired remote API and private configuration are not served', async () => 
     assert.equal(result.status, 404);
   }
 });
+
+test('health and version answer, and the page shows the running version', async () => {
+  const handler = createHandler();
+  const health = await request(handler, '/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(health.body, { status: 'ok' });
+  const { version } = require('../package.json');
+  assert.equal((await request(handler, '/version')).body.version, version);
+  const page = await request(handler, '/', false);
+  assert.ok(page.body.includes(`v${version} · dev`));
+});

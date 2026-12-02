@@ -11,14 +11,14 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: project
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: project/.nvmrc
-      - run: npm ci
-      - run: npm test
-      - run: npm run test:examples
+      - name: Checks and tests
+        run: ./scripts/check.sh
+      - name: Build the release file
+        run: ./scripts/package.sh
+      - name: Start the release file and check it
+        run: node scripts/smoke.mjs project/dist/nucleus-*.tar

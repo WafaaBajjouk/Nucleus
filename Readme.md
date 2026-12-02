@@ -71,7 +71,15 @@ npm test
 npm run test:examples
 ```
 
-CI runs both on every pull request and push to `main`
+From the repository root:
+
+```sh
+./scripts/check.sh                                      # every check
+./scripts/package.sh                                    # release file + SHA-256
+node scripts/smoke.mjs project/dist/nucleus-1.3.0.tar   # start it and check it
+```
+
+CI runs these on every pull request and push to `main`
 ([workflow](.github/workflows/ci.yml)), on Linux with the Node version in
 `project/.nvmrc`.
 
