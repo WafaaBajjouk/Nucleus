@@ -2,7 +2,7 @@
 
 ## The view
 
-The context view is in the [README](Readme.md#architecture). Nucleus is one
+The context view is in the [README](../../Readme.md#architecture). Nucleus is one
 local Node process on `127.0.0.1`. Docker Engine runs the launched apps;
 GitHub is used only to clone public repositories.
 
@@ -38,11 +38,11 @@ sequenceDiagram
 ## One choice I defend
 
 **Docker decides runtime state, not my records**
-([ADR 0002](docs/adr/0002-docker-is-the-source-of-truth.md)). The record can
+([ADR 0002](../adr/0002-docker-is-the-source-of-truth.md)). The record can
 be stale: a container can crash or be removed outside Nucleus. So every
 refresh asks Docker, and "Unknown" is shown when Docker cannot answer.
 
-All decisions: [ADRs](docs/adr/).
+All decisions: [ADRs](../adr/).
 
 ## L16 questions
 

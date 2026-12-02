@@ -1,6 +1,6 @@
 # Spec: stop and start an instance
 
-**Increment:** "Control an instance" from [Checkpoint B](../checkpoint-b.md).
+**Increment:** "Control an instance" from [Checkpoint B](checkpoints/checkpoint-b.md).
 
 ## Behaviour
 

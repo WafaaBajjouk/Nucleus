@@ -26,12 +26,12 @@ their machine; Windows.
 
 | Step | Who | Rule |
 |---|---|---|
-| Integrate | me | one change, one branch, one PR ([template](.github/pull_request_template.md)) |
+| Integrate | me | one change, one branch, one PR ([template](../../.github/pull_request_template.md)) |
 | Review | me, AI use disclosed | read the diff, rerun tests, note findings in the PR |
 | Failure | me | red CI is fixed before merge |
 | Release | me | tag only from green `main` after a live launch |
 
-**Technology:** [CI workflow](.github/workflows/ci.yml) on every PR and push
+**Technology:** [CI workflow](../../.github/workflows/ci.yml) on every PR and push
 to `main`: Linux, Node from `.nvmrc`, `npm ci`, both test suites,
 read-only, no secrets, no deploy.
 
@@ -42,12 +42,12 @@ read-only, no secrets, no deploy.
 ## Q3. Feature release strategy
 
 - **Reaches users:** a developer pulls a tag (`v1.0.0`), notes in the
-  [changelog](CHANGELOG.md). I decide; no public deployment.
+  [changelog](../../CHANGELOG.md). I decide; no public deployment.
 - **Exposure:** opt-in by pulling; each feature on its own branch and PR.
 - **Signal:** "ready" only after the health check passes, also after a
-  restart ([ADR 0003](docs/adr/0003-ready-means-health-check-passed.md)).
+  restart ([ADR 0003](../adr/0003-ready-means-health-check-passed.md)).
 - **Recovery:** check out the previous tag; stop, start or remove one
-  instance ([runbook](docs/runbook.md)). Old records still load (contract
+  instance ([runbook](../runbook.md)). Old records still load (contract
   test).
 
 Controls match the risk: one local user, so no canary or feature flags.
