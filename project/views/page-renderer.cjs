@@ -12,6 +12,7 @@ const sections = new Set([
   'projects',
   'footer',
   'instances',
+  'activity',
   'graph-toolbar',
   'graph-canvas',
   'add-project',

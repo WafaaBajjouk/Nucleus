@@ -24,6 +24,7 @@ const browserModules = [
   'scripts/docker-readiness.js',
   'scripts/dashboard/projects.js',
   'scripts/dashboard/instances.js',
+  'scripts/dashboard/activity.js',
   'scripts/add-project.js',
   'scripts/sidebar-navigation.js',
   'scripts/graph/launch.js',
@@ -42,6 +43,7 @@ function createAppController({
   instances,
   getExamples,
   repositories,
+  activity = { list: async () => [] },
   root = path.join(__dirname, '..'),
 }) {
   return async function handleRequest(request, response) {
@@ -127,6 +129,16 @@ function createAppController({
       return;
     }
 
+    if (pathname === '/api/activity') {
+      if (!isLocalRequest(request))
+        return json(403, { error: 'Use Nucleus from its local address.' });
+      try {
+        return json(200, await activity.list());
+      } catch (error) {
+        console.error('Could not load activity:', error.message);
+        return json(500, { error: 'Could not load activity.' });
+      }
+    }
     // Process health only: it does not check Docker or any launched app.
     if (pathname === '/health') return json(200, { status: 'ok' });
     if (pathname === '/version') return json(200, currentRelease(root));

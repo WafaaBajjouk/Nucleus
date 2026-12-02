@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Activity history: launches, stops, starts, checks, problems, removals.
 - Filter instances, and remove all stopped ones at once after confirming.
 
 ## 1.3.0

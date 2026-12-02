@@ -6,6 +6,7 @@ const { createAppController } = require('../controllers/app-controller.cjs');
 const { listExamples } = require('../models/example-catalogue.cjs');
 
 function createHandler({
+  activity,
   repositories = { add: async () => {}, list: async () => [] },
 } = {}) {
   return createAppController({
@@ -17,6 +18,7 @@ function createHandler({
       remove: async () => {},
     },
     repositories,
+    activity,
     root: path.join(__dirname, '..'),
   });
 }
@@ -185,4 +187,14 @@ test('health and version answer, and the page shows the running version', async 
   assert.equal((await request(handler, '/version')).body.version, version);
   const page = await request(handler, '/', false);
   assert.ok(page.body.includes(`v${version} · dev`));
+});
+
+test('activity is readable from the local address only', async () => {
+  const events = [{ kind: 'ready', name: 'TaskNest' }];
+  const handler = createHandler({ activity: { list: async () => events } });
+  assert.deepEqual((await request(handler, '/api/activity')).body, events);
+  const foreign = await request(handler, '/api/activity', true, { headers: { origin: 'https://example.com' } });
+  assert.equal(foreign.status, 403);
+  const page = await request(handler, '/', false);
+  assert.match(page.body, /id="activity-list"/);
 });

@@ -47,6 +47,7 @@ async function fixture(t, behavior = {}) {
   const manager = createInstances({
     root,
     probe: behavior.probe,
+    activity: behavior.activity,
     async run(args, options) {
       calls.push({ args, options });
       await behavior.run?.(args, options);
@@ -900,4 +901,28 @@ test('cleanup keeps a launch that may still be in progress elsewhere', async (t)
   const { removed, kept } = await manager.cleanup([id]);
   assert.deepEqual(removed, []);
   assert.match(kept[0].reason, /still in progress/);
+});
+
+test('each action is noted once; automatic checks are noted only when they bring news', async (t) => {
+  const events = [];
+  let status = 200;
+  const { manager, settled } = await fixture(t, {
+    activity: { record: (kind, { name }) => events.push(`${kind} ${name}`) },
+    probe: async () => ({ status, ms: 1 }),
+  });
+  const { id } = await manager.launch('example:TaskNest');
+  await settled(id);
+  await manager.verifyAll();
+  await manager.verifyAll();
+  assert.deepEqual(events, ['launched TaskNest', 'ready TaskNest']);
+  status = 500;
+  await manager.verifyAll();
+  await manager.verifyAll();
+  status = 200;
+  await manager.verifyAll();
+  await manager.verify(id);
+  await manager.stop(id);
+  await manager.start(id);
+  await manager.remove(id);
+  assert.deepEqual(events.slice(2), ['failed', 'checked', 'checked', 'stopped', 'started', 'removed'].map((kind) => `${kind} TaskNest`));
 });

@@ -235,6 +235,7 @@ function createInstances({
   probe = httpProbe,
   // Verify an instance as soon as a launch or start makes it ready.
   autoVerify = false,
+  activity = { record() {} },
 } = {}) {
   const dockerExecutable = findDockerExecutable();
   const runDocker =
@@ -474,6 +475,11 @@ function createInstances({
     } finally {
       try {
         await save(record);
+        activity.record(
+          record.status === 'ready' ? 'ready' : 'failed',
+          record,
+          record.message,
+        );
       } finally {
         active.delete(record.id);
       }
@@ -600,10 +606,11 @@ function createInstances({
       active.delete(record.id);
       throw error;
     }
+    activity.record('launched', record);
     deploy(record, project)
       .then(() => {
         if (autoVerify && record.status === 'ready')
-          return verify(record.id).catch(() => {});
+          return verify(record.id, { automatic: true }).catch(() => {});
       })
       .catch((error) =>
         console.error('Could not save launch result:', error.message),
@@ -791,6 +798,7 @@ function createInstances({
       record.lastCheck = null;
       record.message = 'Stopped. Its data is kept; start it again when needed.';
       await save(record);
+      activity.record('stopped', record, record.message);
       return { id, status: record.status, message: record.message };
     } finally {
       busy.delete(id);
@@ -839,16 +847,18 @@ function createInstances({
         record.message =
           'Start failed: the health check did not pass in time. The instance was stopped again.';
         await save(record);
+        activity.record('failed', record, record.message);
         throw failure(record.message, 502);
       }
       record.status = 'ready';
       record.lastCheck = null;
       record.message = 'Started again; health check passed.';
       await save(record);
+      activity.record('started', record, record.message);
     } finally {
       busy.delete(id);
     }
-    if (autoVerify) await verify(id).catch(() => {});
+    if (autoVerify) await verify(id, { automatic: true }).catch(() => {});
     return {
       id,
       status: record.status,
@@ -864,7 +874,7 @@ function createInstances({
     for (const item of await list()) {
       if (item.runtimeStatus !== 'up' || item.status !== 'ready') continue;
       try {
-        checked.push(await verify(item.id));
+        checked.push(await verify(item.id, { automatic: true }));
       } catch {
         // A busy or vanished instance is skipped; the next refresh shows it.
       }
@@ -917,7 +927,7 @@ function createInstances({
 
   // The defined check: Docker reports the app running and healthy, and the
   // app answers HTTP on its local URL. Both must pass; the result is saved.
-  async function verify(id) {
+  async function verify(id, { automatic = false } = {}) {
     const { record, composeFile } = await controllable(
       id,
       ['ready'],
@@ -964,12 +974,24 @@ function createInstances({
           });
         }
       }
+      const before = record.lastCheck;
       record.lastCheck = {
         passed: checks.every((check) => check.passed),
         checkedAt: new Date().toISOString(),
         checks,
       };
       await save(record);
+      // Automatic checks are noted only when they bring news: a first failure
+      // or a recovery. Otherwise they would fill the history.
+      const { passed } = record.lastCheck;
+      if (!automatic || (before?.passed ?? true) !== passed)
+        activity.record(
+          passed ? 'checked' : 'failed',
+          record,
+          `Check ${passed ? 'passed' : 'failed'}: ${checks
+            .map((check) => `${check.name} ${check.detail}`)
+            .join('; ')}`,
+        );
       return { id, ...record.lastCheck };
     } finally {
       busy.delete(id);
@@ -987,12 +1009,19 @@ function createInstances({
       });
       if (onlyStopped && record.status === 'starting' && !launchIsOld(record))
         throw failure('A launch is still in progress.', 409);
+      const noteRemoval = () =>
+        activity.record(
+          'removed',
+          { id, name: record?.name || 'Damaged instance' },
+          'Its container and data were deleted.',
+        );
       const composeFile = path.join(location(id), 'compose.json');
       try {
         await fs.access(composeFile);
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
         await fs.rm(location(id), { recursive: true, force: true });
+        noteRemoval();
         return;
       }
       if (onlyStopped) {
@@ -1029,6 +1058,7 @@ function createInstances({
         );
       }
       await fs.rm(location(id), { recursive: true, force: true });
+      noteRemoval();
     } finally {
       busy.delete(id);
     }

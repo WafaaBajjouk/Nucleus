@@ -1,16 +1,19 @@
 const http = require('node:http');
+const { createActivity } = require('./services/activity.cjs');
 const { createInstances } = require('./services/instances.cjs');
 const { listExamples } = require('./models/example-catalogue.cjs');
 const {
   createPublicRepositories,
 } = require('./services/public-repositories.cjs');
 const { createAppController } = require('./controllers/app-controller.cjs');
-const instances = createInstances({ autoVerify: true });
+const activity = createActivity();
+const instances = createInstances({ autoVerify: true, activity });
 const repositories = createPublicRepositories();
 const app = createAppController({
   instances,
   getExamples: listExamples,
   repositories,
+  activity,
 });
 const server = http.createServer(app);
 
