@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-const kinds = new Set(['launched', 'ready', 'stopped', 'started', 'checked', 'failed', 'removed']);
+const kinds = new Set(['launched', 'ready', 'stopped', 'started', 'checked', 'failed', 'removed', 'project']);
 
 // One JSON line per event, so a damaged line loses only that event.
 function createActivity({ root = path.join(__dirname, '..'), keep = 500 } = {}) {

@@ -1404,3 +1404,9 @@ code {
     gap: 2px;
   }
 }
+
+.project-actions {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}

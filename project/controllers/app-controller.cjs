@@ -104,6 +104,38 @@ function createAppController({
       }
       return;
     }
+    const managed = pathname.match(
+      /^\/api\/projects\/(repository(?::|%3A)[a-f0-9-]{36})(\/update)?$/i,
+    );
+    if (managed) {
+      const method = managed[2] ? 'POST' : 'DELETE';
+      if (request.method !== method) {
+        response.setHeader('Allow', method);
+        return json(405, { error: 'Method not allowed.' });
+      }
+      if (!isLocalRequest(request))
+        return json(403, { error: 'Use Nucleus from its local address.' });
+      if (
+        managed[2] &&
+        request.headers['content-type']?.split(';')[0].trim() !==
+          'application/json'
+      )
+        return json(415, { error: 'Send application/json.' });
+      try {
+        const id = decodeURIComponent(managed[1]);
+        if (managed[2]) return json(200, await repositories.update(id));
+        await repositories.remove(id);
+        return json(200, { removed: true });
+      } catch (error) {
+        if (!error.status)
+          console.error('Could not change imported project:', error.message);
+        return json(error.status || 500, {
+          error: error.status
+            ? error.message
+            : 'Could not change the imported project.',
+        });
+      }
+    }
     if (pathname === '/api/projects') {
       if (!['GET', 'HEAD'].includes(request.method)) {
         response.setHeader('Allow', 'GET, HEAD, POST');

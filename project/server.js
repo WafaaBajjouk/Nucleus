@@ -8,7 +8,17 @@ const {
 const { createAppController } = require('./controllers/app-controller.cjs');
 const activity = createActivity();
 const instances = createInstances({ autoVerify: true, activity });
-const repositories = createPublicRepositories();
+const repositories = createPublicRepositories({
+  activity,
+  usedBy: async (projectId) =>
+    (await instances.list())
+      .filter((item) => item.projectId === projectId)
+      .map((item) => ({
+        launching:
+          item.runtimeStatus === 'starting' ||
+          (item.status === 'starting' && item.runtimeStatus === 'unknown'),
+      })),
+});
 const app = createAppController({
   instances,
   getExamples: listExamples,

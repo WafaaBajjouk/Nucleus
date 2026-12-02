@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Update or remove an imported project; a damaged one no longer hides the rest.
 - Activity history: launches, stops, starts, checks, problems, removals.
 - Filter instances, and remove all stopped ones at once after confirming.
 

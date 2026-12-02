@@ -25,20 +25,46 @@ async function listPublicRepositories(root) {
       )
       .map(async (entry) => {
         const projectDirectory = path.join(directory, entry.name);
-        const record = JSON.parse(
-          await readFile(path.join(projectDirectory, 'project.json'), 'utf8'),
-        );
+        // One damaged project must not hide the others; it can be removed.
+        const damaged = (record) => ({
+          id: `repository:${entry.name}`,
+          name: 'Damaged project',
+          owner: null,
+          url: null,
+          ...record,
+          version: 'Damaged',
+          description: 'Its files are damaged or missing.',
+          directory: `.nucleus/projects/${entry.name}/source`,
+          source: 'github',
+          composeFile: null,
+          dockerfile: null,
+          launchable: false,
+          damaged: true,
+        });
+        let record;
+        try {
+          record = JSON.parse(
+            await readFile(path.join(projectDirectory, 'project.json'), 'utf8'),
+          );
+        } catch (error) {
+          // No record yet: the download is still running.
+          return error.code === 'ENOENT' ? null : damaged();
+        }
         if (
           !record ||
           record.id !== `repository:${entry.name}` ||
           typeof record.name !== 'string' ||
           typeof record.url !== 'string'
-        ) {
-          throw Error(`Invalid imported repository record: ${entry.name}`);
-        }
+        )
+          return damaged();
 
         const sourceDirectory = path.join(projectDirectory, 'source');
-        const files = await readdir(sourceDirectory, { withFileTypes: true });
+        let files;
+        try {
+          files = await readdir(sourceDirectory, { withFileTypes: true });
+        } catch {
+          return damaged(record);
+        }
         const filenames = new Set(
           files.filter((file) => file.isFile()).map((file) => file.name),
         );
@@ -65,7 +91,7 @@ async function listPublicRepositories(root) {
         };
       }),
   );
-  return records.sort((a, b) => a.name.localeCompare(b.name));
+  return records.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function readPackageMetadata(directory) {

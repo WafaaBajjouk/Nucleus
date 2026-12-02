@@ -6,6 +6,7 @@ const labels = {
   checked: 'Check passed',
   failed: 'Problem',
   removed: 'Removed',
+  project: 'Project',
 };
 
 export function initActivity() {

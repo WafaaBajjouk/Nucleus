@@ -186,3 +186,34 @@ test('dashboard reports local source errors without inventing project counts', a
   assert.equal(nodes['#project-list'].children.length, 0);
   assert.equal(nodes['#refresh-projects'].disabled, false);
 });
+
+test('only imported projects offer Update and Remove, and Remove asks first', async () => {
+  const nodes = {};
+  const requests = [];
+  let answer = false;
+  const init = controller('scripts/dashboard/projects.js', 'initProjectCatalogue', {
+    document: { querySelector: (key) => (nodes[key] ??= element()), createElement: element },
+    window: { confirm: () => answer },
+    encodeURIComponent,
+    loadProjects: async () => [project, { ...importedProject, url: 'https://github.com/acme/team-service' }],
+    fetch: async (url, options) => {
+      requests.push(`${options.method} ${url}`);
+      return options.method === 'DELETE'
+        ? { ok: false, json: async () => ({ error: 'This project still has 1 instance. Remove it first.' }) }
+        : { ok: true, json: async () => ({ changed: false }) };
+    },
+  });
+  await init();
+  const buttons = (index) =>
+    nodes['#project-list'].children[index].children.find((child) => child.className === 'project-actions')?.children;
+  assert.equal(buttons(0), undefined);
+  assert.deepEqual(buttons(1).map((button) => button.textContent), ['Update', 'Remove']);
+  await buttons(1)[0].handlers.click();
+  assert.equal(nodes['#project-status'].textContent, 'team-service is already up to date.');
+  await buttons(1)[1].handlers.click();
+  assert.equal(requests.length, 1);
+  answer = true;
+  await buttons(1)[1].handlers.click();
+  assert.match(requests[1], /^DELETE \/api\/projects\/repository%3Aaaaaaaaa/);
+  assert.match(nodes['#project-status'].textContent, /Remove it first/);
+});

@@ -198,3 +198,32 @@ test('activity is readable from the local address only', async () => {
   const page = await request(handler, '/', false);
   assert.match(page.body, /id="activity-list"/);
 });
+
+test('imported projects are updated and removed through the local API only', async () => {
+  const id = 'repository:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const seen = [];
+  const handler = createHandler({
+    repositories: {
+      list: async () => [],
+      update: async (value) => {
+        seen.push(`update ${value}`);
+        return { changed: true };
+      },
+      remove: async (value) => {
+        seen.push(`remove ${value}`);
+        throw Object.assign(Error('This project still has 1 instance.'), { status: 409 });
+      },
+    },
+  });
+  const url = `/api/projects/${encodeURIComponent(id)}`;
+  assert.equal((await request(handler, `${url}/update`, true, { method: 'POST', body: '{}' })).body.changed, true);
+  const refused = await request(handler, url, true, { method: 'DELETE' });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.error, 'This project still has 1 instance.');
+  assert.deepEqual(seen, [`update ${id}`, `remove ${id}`]);
+  const foreign = { origin: 'https://example.com' };
+  assert.equal((await request(handler, url, true, { method: 'DELETE', headers: foreign })).status, 403);
+  assert.equal((await request(handler, `${url}/update`, true, { method: 'POST' })).status, 415);
+  assert.equal((await request(handler, url)).status, 405);
+  assert.equal(seen.length, 2);
+});
