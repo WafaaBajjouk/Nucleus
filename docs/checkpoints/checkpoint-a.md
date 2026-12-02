@@ -1,44 +1,80 @@
-# Checkpoint A — Claims, context and evidence
+# Checkpoint A: Context
 
-## Project claim
+- Lesson: L04
+- Date: 2026-12-02 (revises the [6 Nov version](archive/checkpoint-a.md))
+- Owner: project owner (one person)
+- Project version: `161d1fe`
 
-Nucleus is a local launcher for developers and small teams. It automates local deployment by letting a developer select projects from a graph and launch them in isolated Docker Compose environments.
+**In three lines (L04):** Nucleus starts other people's web apps on your own
+computer. Its user is a developer who must run a project they do not know.
+Claim: a supported project can be started and is called ready only when it is
+healthy.
 
-## Claim type
+## Problem frame
 
-This is primarily a behaviour claim: under local conditions, a supported project can be selected, launched and shown as healthy.
+- Intended user: developer or student running an unfamiliar project
+- Observed problem: setup needs ports, files and commands that are not obvious;
+  a started app can still be broken. Seen by the owner only.
+- Desired outcome: less time and fewer mistakes before the app is usable
+- Current constraint: one person, one computer, Docker required
 
-## Problem claim
+## Context and stakeholders
 
-Developers lose time and confidence when they must manually start local services, resolve project configuration and verify that they are testing the correct app.
+```mermaid
+flowchart LR
+    Dev["Developer"] -->|chooses, approves, launches| N["Nucleus"]
+    N -->|starts and checks| D["Docker on this computer"]
+    Author["Project author"] -->|public code| N
+    D -->|health, logs| N
+    N -->|ready or reason| Dev
+```
 
-## Behaviour claim
+| Stakeholder | Desired outcome | Incentive or constraint | Risk carried | Decision right |
+|---|---|---|---|---|
+| Developer | App works quickly | Little time to read setup guides | Runs unsafe code | Launch, approve, remove |
+| Reviewer or teacher | Same result as the author | Cannot see the author's computer | Trusts a wrong "ready" | Accept or reject |
+| Project author | Project is easy to run | May not use Docker | Project is refused | Change own files |
+| Nucleus owner | Safe, explainable tool | Works alone, with AI | Maintains it alone | Scope and release |
 
-If a project is in the supported catalogue and has a valid Compose setup, the launcher can start it in an isolated local instance and report its state.
+**Excluded (L01):** teams, accounts, online hosting, apps with several services.
 
-## Outcome claim
+## Assumptions and first hypothesis
 
-If this works reliably, local setup should become simpler and less error-prone for a developer working on a supported project.
+| Assumption | Why it matters | Evidence that could reject it | Status |
+|---|---|---|---|
+| Setup is a real cost for others too | Otherwise no need for Nucleus | Users set up as fast by hand | Open |
+| Many projects have a Dockerfile | Otherwise most are refused | Count of real projects refused | Rejected for our sample: 1 of 3 imported had none |
+| A health check means "usable" | Basis of "ready" | Healthy app that fails for a user | Rejected in part: see [E](checkpoint-e.md) |
 
-## Context
+Hypothesis: if Nucleus checks and starts a project in its own space, then setup
+takes less time, because the steps are found and repeated by the tool.
 
-- User: local developer or small team member
-- Conditions: Node.js, Docker Compose, supported project structure, loopback-only launch
-- Non-goal: multi-user access, remote deployment, broad monitoring or permissions
-- Uncertainty: imported repositories may use unsupported or unusual Compose patterns
+## Thin increment
 
-## Evidence that could challenge the claim
+- Path: choose a project → launch → see it healthy → open it → remove it
+- Run command: `cd project && npm install && npm start`
+- Expected result: app is **Up, healthy**, and answers
+- Actual result: observed 2 Dec (AI-run): SpendBook healthy, HTTP check passed
+- Counterexample checked: an app that listens only to itself was marked Failed
 
-- A launch may fail if the project is unsupported or badly configured
-- A project may appear ready even when Docker health is weak or incomplete
-- A single local demo does not prove faster setup or adoption across users
+| L04 claim type | Claim | Confidence |
+|---|---|---|
+| Problem | Setup costs time and causes mistakes | Low: owner only |
+| Behaviour | Ready only after health passes | High: tests and live runs |
+| Outcome | Setup becomes faster | None: not measured |
 
-## Evidence collected
+## Evidence boundary
 
-- Automated tests cover catalogue browsing, import validation, launch, removal and API checks
-- A live TaskNest demo confirmed a project launched, reported healthy state and could be removed
-- These checks support the behaviour claim within the tested boundary, not a wider user outcome claim
+- Claim supported: the behaviour claim, for supported projects, on one Mac
+- Claim not supported: that anyone saves time
+- Missing: an outside user; a timing comparison; Windows
 
-## Decision
+## Feedback and decision
 
-The project should continue with one clear launch path: validated project selection, isolated instance creation and health verification before the instance is treated as ready.
+- Feedback received: the owner's use, 26 Nov to 2 Dec: the dashboard was slow;
+  "local project" was confusing; "what happens without a Dockerfile?"
+- Belief before: projects that matter have a Dockerfile
+- Belief now: some do not, and refusing them hides the problem
+- Changed: [ADR 0005](../adr/0005-suggest-a-dockerfile-only-with-approval.md)
+  and SpendBook; names changed; list 2.0–2.4 s → 0.35–0.6 s
+- Next hypothesis: someone new can launch SpendBook with the README alone

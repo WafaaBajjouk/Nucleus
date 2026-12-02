@@ -1026,3 +1026,23 @@ test('a finished or unknown launch cannot be cancelled', async (t) => {
   await assert.rejects(manager.cancel('nucleus-not-real'), { status: 404 });
   assert.ok(!calls.some((call) => call.args.includes('down')));
 });
+
+test('imported Compose projects cannot open folders on the computer', async (t) => {
+  const { root, calls, manager, settled } = await fixture(t, {
+    config: async (args, options) => ({
+      services: {
+        app: {
+          build: { context: options.cwd },
+          healthcheck,
+          ports: [{ target: 3000 }],
+          volumes: [{ type: 'bind', source: '/', target: '/host' }],
+        },
+      },
+    }),
+  });
+  const repositoryId = 'abababab-abab-4bab-8bab-abababababab';
+  await importRepository(root, repositoryId, 'hostfolder');
+  const launched = await manager.launch(`repository:${repositoryId}`);
+  assert.equal((await settled(launched.id)).runtimeStatus, 'failed');
+  assert.ok(!calls.some((call) => call.args.includes('up')));
+});

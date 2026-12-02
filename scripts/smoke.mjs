@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { runChecks, userChecks } from './user-checks.mjs';
 
 const artifact = path.resolve(process.argv[2]);
 const folder = mkdtempSync(path.join(os.tmpdir(), 'nucleus-smoke-'));
@@ -54,20 +55,9 @@ try {
         actual.revision === expected.revision
       );
     },
-    'user path: dashboard opens': async () =>
-      (await (await get('/')).text()).includes('id="instance-list"'),
-    'user path: five demo projects': async () =>
-      (await (await get('/api/projects')).json()).length === 5,
-    'user path: instance list answers': async () => {
-      const response = await get('/api/instances');
-      return response.ok && Array.isArray(await response.json());
-    },
+    ...userChecks(base),
   };
-  for (const [name, check] of Object.entries(checks)) {
-    const passed = await check().catch(() => false);
-    console.log(`${passed ? 'PASS' : 'FAIL'} ${name}`);
-    if (!passed) process.exitCode = 1;
-  }
+  if ((await runChecks(checks)).length) process.exitCode = 1;
 } catch (error) {
   console.error(`FAIL ${error.message}`);
   process.exitCode = 1;

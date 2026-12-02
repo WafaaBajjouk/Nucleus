@@ -94,6 +94,7 @@ From the repository root:
 ./scripts/check.sh                                      # every check
 ./scripts/package.sh                                    # release file + SHA-256
 node scripts/smoke.mjs project/dist/nucleus-1.3.0.tar   # start it and check it
+node scripts/rehearse-recovery.mjs                      # practise a recovery (Docker)
 ```
 
 CI runs these on every pull request and push to `main`
@@ -102,7 +103,8 @@ CI runs these on every pull request and push to `main`
 
 ## Project record
 
-- [Checkpoint records A–E](docs/checkpoints/) (archived; to be revised)
+- [Checkpoints A–E](docs/checkpoints/)
+- [Known limitations](docs/known-limitations.md) · [Working agreement](docs/working-agreement.md)
 - [Architecture decisions](docs/adr/)
 - [Recovery runbook](docs/runbook.md) · [Changelog](CHANGELOG.md)
 

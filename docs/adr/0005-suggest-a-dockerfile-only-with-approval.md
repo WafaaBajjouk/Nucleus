@@ -1,6 +1,6 @@
 # ADR 0005: Suggest a Dockerfile, run it only after approval
 
-**Status:** proposed (2 Dec 2026) · **Decider:** project owner
+**Status:** accepted (2 Dec 2026, PR #13) · **Decider:** project owner
 
 ## Context
 Projects without a Dockerfile could be imported but never launched. ADR 0004

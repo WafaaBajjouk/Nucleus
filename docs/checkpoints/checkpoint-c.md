@@ -1,58 +1,74 @@
-# Checkpoint C — Quality evidence and project record
+# Checkpoint C: Quality evidence
 
-## Priority risk
+- Lesson: L12
+- Date: 2026-12-02 (revises the [6 Nov version](archive/checkpoint-c.md))
+- Owner: project owner
+- Project version: `161d1fe` plus the change that adds this file
 
-Unsupported Compose setup: the developer chooses a project that has no Compose file and loses time on a launch that can never work.
+## Quality claim
+
+A project added from outside cannot open folders on the computer, gain extra
+rights or be reached from the network **through its Compose file**.
 
 ## Risk-control map
 
-Actors: **Developer** (runs Nucleus), **Reviewer** (relies on the developer's result), **Host** (the developer's machine and its other services).
+| Failure | Probability basis | Impact | Detectability | Recovery cost | Control | Residual risk |
+|---|---|---|---|---|---|---|
+| 1. Project reaches the computer (**top risk**) | Unknown; code is not ours | Very high | Low after launch | Very high | Prevent: refuse unsafe settings. **Non-test:** person reads the code first | The code still runs in Docker |
+| 2. False "ready" | Happened: PR #1 | High | Verify, health | Low | Detect: health required, HTTP check | Weak checks can pass |
+| 3. Wrong data deleted | Unknown | High | Too late | Impossible | Prevent: ask, then recheck each app | A person confirms by mistake |
+| 4. Unapproved Dockerfile runs | Unknown | High | Fingerprint | Low | Prevent: **human approval** of the exact text | Approval without reading |
+| 5. Broken page is released | Happened in practice | Medium | User checks | Seconds | Detect and recover: smoke check, go back | Only checked paths are covered |
 
-| # | Risk | Actors | Explanation | Likelihood · Impact | Control (type) | Cost | Residual risk |
-|---|---|---|---|---|---|---|---|
-| 1 | Name or port collision | Developer, Reviewer | Two instances share a name or port, so one overwrites or answers for the other. The result looks valid but is wrong. | Low · High | Unique Compose name and random loopback port per instance (prevent) | Low | Docker host problems can still block startup |
-| 2 | Wrong project selected | Developer, Reviewer | The developer hovers one project while another is selected, and launches the wrong one. | Medium · High | Launch button names its target, e.g. "Launch JsonDesk" (prevent, **non-test: UI design**) | Low | The developer can still ignore the label |
-| 3 | Unsupported or unsafe Compose setup | Developer, Host | An imported repository may have no Compose file, or need host access or several services. It fails late or touches the host. | High · Medium | Validate the Compose file before any container starts, plus a "review code before launch" notice (prevent, **non-test: human review**) | Low | Some valid layouts are rejected; the repository code itself is not inspected |
-| 4 | False healthy state | Developer, Reviewer | A container is running but the app is not working, and Nucleus shows it as ready. | Medium · High | Require a healthcheck; ready only after it passes (detect) | Medium | A health check proves only what it tests |
-| 5 | Stale instance | Developer, Host | An old instance stays visible or keeps using resources and is mistaken for a current one. | Medium · Medium | Remove instances with their volumes; dashboard checks Docker every 3 s (recover) | Low | Cleanup can fail if Docker is down |
+**Why risk 1 matters most:** it harms things outside Nucleus and cannot be undone.
 
-## Quality story (risk 3): a project without a Compose file
+## Executed evidence
 
-- **Scenario:** the developer imports a GitHub repository that has a Dockerfile but no Compose file.
-- **Why it matters:** many repositories have only a Dockerfile. Refusing them all made Nucleus useless for them.
-- **Change:** Nucleus now generates the Compose file at launch. Nothing is guessed:
-  - port: the Dockerfile's single `EXPOSE`;
-  - health check: the Dockerfile's `HEALTHCHECK`;
-  - no `HEALTHCHECK`, several ports, or neither file: refused at once with a reason.
-- **Kept on purpose:** the generated file goes through the same Compose checks as a hand-written one. It is saved with the instance, never inside the repository.
-- **Evidence:** 6 new tests (45/45 pass).
-- **Real repository (6 Nov 2026):** imported `github.com/WafaaBajjouk/exam-sprint` (Dockerfile, no Compose file) and launched it twice.
+Expected: breaking a safety rule makes at least one test fail.
 
-  | Check | Result |
-  |---|---|
-  | Compose file generated | yes, port 3000 and the Dockerfile's health check |
-  | Status | both up · healthy, on :32786 and :32787 |
-  | App answers | HTTP 200 on both ports |
-  | Repository changed | no, no Compose file added to it |
-- **Limit:** one real repository, which I wrote. A Dockerfile without a `HEALTHCHECK` is still refused. Repositories with no Dockerfile are not supported.
-- **Next:** try other people's repositories and count how many qualify.
+- Relevant check: nine rules broken one at a time, in a copy (AI-run, 2 Dec)
+- Command: `cd project && npm test`
+- Result: **8 of 9 caught.** The missed one let a project open folders on the
+  computer. A test was added; then **9 of 9**. 109 tests pass.
+- Defect it can detect: removing the folder rule fails
+  "imported Compose projects cannot open folders on the computer"
+- Blind spot: 108 green tests did not show this hole. A test count is not proof.
+- Evidence boundary: nine chosen mutations; a fake Docker in unit tests; no
+  security review; no attack on the running app
 
-## Review and AI record
+| Rule broken | Caught |
+|---|---|
+| Health check, network address, random port | Yes |
+| Approval match, cleanup recheck, safe retry | Yes |
+| Extra rights, requests from other sites | Yes |
+| **Folders on the computer** | **No, then yes** |
 
-- **PR #1 (6 Nov 2026):** review found that risk 4 was not enforced. A project without a healthcheck was shown as ready.
-- **Fix:** launch rejects a missing or disabled healthcheck before anything starts. The new test fails without the fix (39/39 pass with it).
-- **Trade-off kept:** a healthcheck that exists only in the Dockerfile is not accepted.
-- **AI use:** Claude (Claude Code) found the gap and wrote the fix, the tests and this record. I reviewed the diff, reran the tests and merged PR #1.
+## Review record
 
-## Open unknowns
+- Change reviewed: [PR #1](https://github.com/WafaaBajjouk/Nucleus/pull/1), health check required
+- Independence: **weak.** The same AI found the fault and wrote the fix; the
+  owner accepted it. The failing test is the independent check.
+- Main question: can a project without a health check be called ready? It could.
+- Decision: accept the fix; keep refusing such projects
+- Resulting change: `ba8bce8`. Deliberately kept: some real projects stay refused.
+- Missing: no GitHub review comments. The exam-sprint example used on 6 Nov
+  could not be reached publicly on 2 Dec, so others cannot repeat it.
 
-- Behaviour on Linux and Windows Docker hosts is untested.
-- Imported repository code runs in Docker without a code scan.
+## AI provenance
 
-## Definition of Done
+- AI used: yes, Claude Code wrote the code, tests and drafts
+- Log entry: kept privately by the owner; the material facts are here
+- Human-owned decision: what to build, code review, pull requests, publishing
+- Independent verification: broken-on-purpose checks, real Docker runs, CI on Linux
+- Corrected AI output:
+  - a chart drew idle apps as full bars; fixed after looking at it
+  - the release file lacked its identity; the smoke check caught it
+  - an AI command stopped the owner's running Nucleus and another deleted the
+    private AI log (restored). Rule since: stop by port, test in a copy.
 
-A change is done when:
-- the selected project is valid and has a healthcheck;
-- the instance is isolated and Docker reports it healthy;
-- it can be removed without affecting other instances;
-- **each risk control has a test that fails if the control is removed** (new rule, from PR #1).
+## Confidence decision
+
+- Confidence justified: the nine rules are enforced and tested
+- Important unknown: whether other unsafe settings get through
+- Control to change: break a rule on purpose before trusting its test (minutes)
+- Definition of Done change: added to the [working agreement](../working-agreement.md)

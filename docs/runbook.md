@@ -9,7 +9,7 @@
 | Cleanup needed | "Cleanup failed; remove this instance…" | Start Docker, then **Remove** |
 | Start failed | "Start failed: the health check did not pass" | The app was stopped again. Check the app, then **Start** or **Remove** |
 | Nucleus crashed during a launch | **Unknown** or **Starting** that never ends | Restart Nucleus; the state comes from Docker. **Remove** if needed |
-| Bad release | Tests or the app fail after an update | `git checkout v<previous>`, `npm test`, `npm start`. Old records still load |
+| Bad release | Tests or the app fail after an update | `git switch --detach <good tag>`, `npm test`, `npm start`. Practise it: `node scripts/rehearse-recovery.mjs` |
 
 ## Update a pinned image
 
