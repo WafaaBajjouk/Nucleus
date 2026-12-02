@@ -72,5 +72,21 @@
       Check again
     </button>
   </div>
+  <div class="instance-tools">
+    <div class="instance-filters" role="group" aria-label="Filter instances">
+      <button class="button" id="filter-all" type="button" aria-pressed="true">
+        All
+      </button>
+      <button class="button" id="filter-running" type="button" aria-pressed="false">
+        Running
+      </button>
+      <button class="button" id="filter-stopped" type="button" aria-pressed="false">
+        Stopped
+      </button>
+    </div>
+    <button class="button" id="remove-stopped" type="button" hidden>
+      Remove stopped
+    </button>
+  </div>
   <ul class="instance-list" id="instance-list" aria-busy="true"></ul>
 </section>

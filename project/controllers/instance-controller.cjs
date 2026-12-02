@@ -65,6 +65,43 @@ async function handleInstanceRequest(request, response, instances) {
       }
       json(202, await instances.launch(data.projectId, data.requestId));
     } else if (
+      pathname === '/api/instances/cleanup' &&
+      request.method === 'POST'
+    ) {
+      if (
+        request.headers['content-type']?.split(';')[0].trim() !==
+        'application/json'
+      ) {
+        json(415, { error: 'Send application/json.' });
+        return true;
+      }
+      let text = '';
+      for await (const chunk of request) {
+        text += chunk;
+        if (Buffer.byteLength(text) > 16384) {
+          json(413, { error: 'Request is too large.' });
+          return true;
+        }
+      }
+      let ids;
+      try {
+        ids = JSON.parse(text)?.ids;
+      } catch {
+        json(400, { error: 'Invalid JSON.' });
+        return true;
+      }
+      if (
+        !Array.isArray(ids) ||
+        !ids.length ||
+        !ids.every(
+          (id) => typeof id === 'string' && /^nucleus-[a-f0-9-]{36}$/.test(id),
+        )
+      ) {
+        json(400, { error: 'Send the instance ids to remove.' });
+        return true;
+      }
+      json(200, await instances.cleanup(ids));
+    } else if (
       /^\/api\/instances\/[^/]+\/logs$/.test(pathname) &&
       ['GET', 'HEAD'].includes(request.method)
     ) {
@@ -111,7 +148,7 @@ async function handleInstanceRequest(request, response, instances) {
           ? 'GET, HEAD'
           : pathname === '/api/instances'
             ? 'GET, HEAD, POST'
-            : /\/(stop|start|verify)$/.test(pathname)
+            : /\/(stop|start|verify|cleanup)$/.test(pathname)
               ? 'POST'
               : /\/logs$/.test(pathname)
                 ? 'GET, HEAD'

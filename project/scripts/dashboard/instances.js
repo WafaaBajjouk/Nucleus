@@ -80,6 +80,12 @@ function renderUsage(list, rows, { format, empty, floor }) {
   );
 }
 
+const groups = {
+  all: () => true,
+  running: (instance) => ['up', 'starting'].includes(instance.runtimeStatus),
+  stopped: (instance) => ['down', 'failed'].includes(instance.runtimeStatus),
+};
+
 export function initInstanceOverview() {
   const list = document.querySelector('#instance-list');
   const status = document.querySelector('#instance-status');
@@ -87,6 +93,72 @@ export function initInstanceOverview() {
   let loading = false;
   let timer;
   let lastInstances = [];
+  let filter = 'all';
+  let cleaning = false;
+  const filterButtons = Object.keys(groups)
+    .map((name) => [name, document.querySelector(`#filter-${name}`)])
+    .filter(([, button]) => button);
+  const removeStopped = document.querySelector('#remove-stopped');
+
+  function renderTools(instances) {
+    for (const [name, button] of filterButtons) {
+      const title = name[0].toUpperCase() + name.slice(1);
+      button.textContent = `${title} (${instances.filter(groups[name]).length})`;
+      button.setAttribute('aria-pressed', String(name === filter));
+    }
+    if (!removeStopped) return;
+    const count = instances.filter(groups.stopped).length;
+    removeStopped.hidden = !count;
+    removeStopped.disabled = cleaning;
+    removeStopped.textContent = cleaning
+      ? 'Removing…'
+      : `Remove stopped (${count})`;
+  }
+
+  for (const [name, button] of filterButtons)
+    button.addEventListener('click', () => {
+      filter = name;
+      render(lastInstances);
+    });
+
+  removeStopped?.addEventListener('click', async () => {
+    // Only what the user saw and confirmed is sent, not what stops later.
+    const chosen = lastInstances.filter(groups.stopped);
+    if (cleaning || !chosen.length) return;
+    const names = new Map();
+    for (const { name } of chosen) names.set(name, (names.get(name) || 0) + 1);
+    const summary = [...names].map(([name, n]) => `${name} × ${n}`).join(', ');
+    if (
+      !window.confirm(
+        `Remove ${chosen.length} stopped instance${chosen.length === 1 ? '' : 's'} and permanently delete their containers and data?\n\n${summary}`,
+      )
+    )
+      return;
+    cleaning = true;
+    renderTools(lastInstances);
+    let outcome;
+    try {
+      const response = await fetch('/api/instances/cleanup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: chosen.map(({ id }) => id) }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || 'Could not remove the instances.');
+      outcome = `${result.removed.length} removed.`;
+      if (result.kept.length) {
+        const reasons = [...new Set(result.kept.map(({ reason }) => reason))];
+        outcome += ` ${result.kept.length} kept: ${reasons.join(' ')}`;
+      }
+    } catch (error) {
+      outcome = error.message;
+    }
+    cleaning = false;
+    renderTools(lastInstances);
+    await refresh();
+    status.textContent = outcome;
+  });
   // Open log panels survive the periodic re-render: id -> latest result.
   const openLogs = new Map();
   // Latest log line per running app, loaded in the background so the
@@ -221,14 +293,24 @@ export function initInstanceOverview() {
       `${counts.up} up, ${counts.down} not up, ${counts.starting} starting, ${counts.unknown} unknown, ${total} total`,
     );
 
+    renderTools(instances);
+    const visible = instances.filter(groups[filter]);
     if (!total) {
       list.replaceChildren();
       status.textContent = 'No instances have been recorded yet.';
       return;
     }
 
+    if (!visible.length) {
+      const note = document.createElement('li');
+      note.className = 'usage-empty';
+      note.textContent = `No ${filter} instances.`;
+      list.replaceChildren(note);
+      return;
+    }
+
     list.replaceChildren(
-      ...instances.map((instance) => {
+      ...visible.map((instance) => {
         const row = document.createElement('li');
         row.className = 'instance-row';
         const label =

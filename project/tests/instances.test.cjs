@@ -96,7 +96,7 @@ async function fixture(t, behavior = {}) {
           stdout: JSON.stringify([
             {
               ID: '0123456789ab',
-              State: 'running',
+              State: behavior.state?.(args[2]) ?? 'running',
               Health: behavior.health?.() ?? 'healthy',
             },
           ]),
@@ -849,4 +849,55 @@ test('a launch interrupted by a Nucleus stop is reported, not left unexplained',
   assert.match(oldItem.message, /interrupted/);
   // Another Nucleus process may still be launching a recent one.
   assert.equal(listed.find((item) => item.id === recent).runtimeStatus, 'unknown');
+});
+
+test('cleanup removes only confirmed stopped instances and rechecks each one', async (t) => {
+  const states = {};
+  const { calls, manager, settled } = await fixture(t, {
+    state: (id) => states[id] ?? 'running',
+    run(args) {
+      if (states[args[2]] === 'docker-down' && args.includes('ps'))
+        throw Error('engine stopped');
+    },
+  });
+  const ids = [];
+  for (let index = 0; index < 6; index++) {
+    const { id } = await manager.launch('example:TaskNest');
+    await settled(id);
+    ids.push(id);
+  }
+  const [exited, running, paused, restarting, unreachable, unchosen] = ids;
+  Object.assign(states, {
+    [exited]: 'exited',
+    [paused]: 'paused',
+    [restarting]: 'restarting',
+    [unreachable]: 'docker-down',
+    [unchosen]: 'exited',
+  });
+  const missing = 'nucleus-99999999-9999-4999-8999-999999999999';
+  const result = await manager.cleanup([exited, exited, running, paused, restarting, unreachable, missing]);
+  assert.deepEqual(result.removed, [exited]);
+  assert.deepEqual(
+    result.kept.map(({ id }) => id),
+    [running, paused, restarting, unreachable, missing],
+  );
+  assert.deepEqual(
+    calls.filter((call) => call.args.includes('down')).map((call) => call.args[2]),
+    [exited],
+  );
+  assert.deepEqual((await manager.list()).map(({ id }) => id).sort(), ids.slice(1).sort());
+});
+
+test('cleanup keeps a launch that may still be in progress elsewhere', async (t) => {
+  const { root, manager } = await fixture(t);
+  const id = 'nucleus-12121212-1212-4212-8212-121212121212';
+  const directory = path.join(root, '.nucleus/instances', id);
+  await fs.mkdir(directory, { recursive: true });
+  await fs.writeFile(
+    path.join(directory, 'instance.json'),
+    JSON.stringify({ id, name: 'TaskNest', status: 'starting', createdAt: new Date().toISOString() }),
+  );
+  const { removed, kept } = await manager.cleanup([id]);
+  assert.deepEqual(removed, []);
+  assert.match(kept[0].reason, /still in progress/);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Filter instances, and remove all stopped ones at once after confirming.
+
 ## 1.3.0
 
 - `/health` and `/version`; the page footer shows the running version.

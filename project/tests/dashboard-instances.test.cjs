@@ -387,3 +387,69 @@ test('idle apps get short bars, not full ones', async () => {
   assert.equal(nodes['#usage-cpu'].children[0].children[1].children[0].style.width, '2%');
   assert.equal(nodes['#usage-memory'].children[0].children[1].children[0].style.width, `${(12 / 64) * 100}%`);
 });
+
+test('filters narrow the list; Remove stopped asks first and sends only what was shown', async () => {
+  const make = () => {
+    const node = element();
+    node.handlers = {};
+    node.addEventListener = (type, handler) => (node.handlers[type] = handler);
+    return node;
+  };
+  const nodes = {};
+  const instances = [
+    { id: 'a', name: 'TaskNest', runtimeStatus: 'up', status: 'ready' },
+    { id: 'b', name: 'JsonDesk', runtimeStatus: 'down', status: 'stopped' },
+    { id: 'c', name: 'JsonDesk', runtimeStatus: 'failed', status: 'failed' },
+    { id: 'd', name: 'UnitLab', runtimeStatus: 'unknown', status: 'ready' },
+  ];
+  const posts = [];
+  let answer = false;
+  let question;
+  const source = fs
+    .readFileSync(path.join(__dirname, '../scripts/dashboard/instances.js'), 'utf8')
+    .replace('export function', 'function');
+  const init = vm.runInNewContext(source + '\ninitInstanceOverview;', {
+    document: {
+      querySelector: (key) => (nodes[key] ??= make()),
+      createElement: make,
+      createTextNode: (text) => ({ textContent: text }),
+    },
+    window: {
+      addEventListener() {},
+      confirm(text) {
+        question = text;
+        return answer;
+      },
+    },
+    fetch: async (url, options = {}) => {
+      if (options.method === 'POST') {
+        posts.push([url, JSON.parse(options.body)]);
+        return { ok: true, json: async () => ({ removed: ['b'], kept: [{ id: 'c', reason: 'It is not stopped, so it was kept.' }] }) };
+      }
+      return { ok: true, json: async () => (url.endsWith('/logs') ? { text: '' } : instances) };
+    },
+    setTimeout() {},
+    clearTimeout() {},
+  });
+  await init();
+  const count = () => nodes['#instance-list'].children.length;
+  assert.equal(count(), 4);
+  assert.equal(nodes['#filter-stopped'].textContent, 'Stopped (2)');
+  nodes['#filter-stopped'].handlers.click();
+  assert.equal(count(), 2);
+  assert.equal(nodes['#filter-stopped'].attributes['aria-pressed'], 'true');
+  nodes['#filter-running'].handlers.click();
+  assert.equal(count(), 1);
+
+  await nodes['#remove-stopped'].handlers.click();
+  assert.match(question, /Remove 2 stopped instances and permanently delete/);
+  assert.match(question, /JsonDesk × 2/);
+  assert.equal(posts.length, 0);
+  answer = true;
+  await nodes['#remove-stopped'].handlers.click();
+  assert.deepEqual(posts, [['/api/instances/cleanup', { ids: ['b', 'c'] }]]);
+  assert.equal(
+    nodes['#instance-status'].textContent,
+    '1 removed. 1 kept: It is not stopped, so it was kept.',
+  );
+});

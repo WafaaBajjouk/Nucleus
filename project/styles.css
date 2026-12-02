@@ -1331,3 +1331,24 @@ code {
     display: none;
   }
 }
+
+.instance-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0;
+}
+.instance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.instance-filters [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+#remove-stopped {
+  color: var(--status-down);
+}

@@ -101,6 +101,16 @@ const containerState = (containers) => {
     return 'down';
   return 'unknown';
 };
+// Stricter than "down": a paused or restarting app is not finished with.
+const fullyStopped = (containers) =>
+  containers.every((container) =>
+    /^(exited|stopped|created|dead)\b/i.test(
+      String(container.State ?? container.Status ?? ''),
+    ),
+  );
+// A launch takes minutes at most. An older one was cut off.
+const launchIsOld = (record) =>
+  Date.now() - Date.parse(record.createdAt) > 10 * 60 * 1000;
 const parsePercent = (value) => {
   const percent = Number.parseFloat(String(value).replace('%', ''));
   return Number.isFinite(percent) ? percent : null;
@@ -702,12 +712,11 @@ function createInstances({
               if (error.code !== 'ENOENT') runtimeStatus = 'unknown';
             }
           }
-          // A launch takes minutes at most. An older one that no process is
-          // running was cut off, for example because Nucleus was stopped.
+          // No process runs this old launch: Nucleus was probably stopped.
           const interrupted =
             record.status === 'starting' &&
             !active.has(record.id) &&
-            Date.now() - Date.parse(record.createdAt) > 10 * 60 * 1000;
+            launchIsOld(record);
           if (interrupted && runtimeStatus !== 'up') runtimeStatus = 'failed';
           return {
             id: record.id,
@@ -967,15 +976,17 @@ function createInstances({
     }
   }
 
-  async function remove(id) {
+  async function remove(id, { onlyStopped = false } = {}) {
     if (active.has(id) || busy.has(id))
       throw failure('Instance operation is still in progress.', 409);
     busy.set(id, 'removing');
     try {
       // A damaged record can still be removed: only the valid id is needed.
-      await read(id).catch((error) => {
-        if (error.status === 404) throw error;
+      const record = await read(id).catch((error) => {
+        if (error.status === 404 || onlyStopped) throw error;
       });
+      if (onlyStopped && record.status === 'starting' && !launchIsOld(record))
+        throw failure('A launch is still in progress.', 409);
       const composeFile = path.join(location(id), 'compose.json');
       try {
         await fs.access(composeFile);
@@ -983,6 +994,20 @@ function createInstances({
         if (error.code !== 'ENOENT') throw error;
         await fs.rm(location(id), { recursive: true, force: true });
         return;
+      }
+      if (onlyStopped) {
+        let containers;
+        try {
+          const { stdout } = await runDocker(
+            compose(id, composeFile, 'ps', '--all', '--format', 'json'),
+            { ...options, timeout: 15000 },
+          );
+          containers = parseContainers(stdout);
+        } catch {
+          throw failure('Docker could not confirm that it is stopped.', 503);
+        }
+        if (!fullyStopped(containers))
+          throw failure('It is not stopped, so it was kept.', 409);
       }
       try {
         await runDocker(
@@ -1009,7 +1034,27 @@ function createInstances({
     }
   }
 
+  // Remove the chosen instances, each rechecked with Docker just before its
+  // data is deleted. One problem never stops or hides the others.
+  async function cleanup(ids) {
+    const removed = [];
+    const kept = [];
+    for (const id of new Set(ids)) {
+      try {
+        await remove(id, { onlyStopped: true });
+        removed.push(id);
+      } catch (error) {
+        kept.push({
+          id,
+          reason: error.status ? error.message : 'It could not be removed.',
+        });
+      }
+    }
+    return { removed, kept };
+  }
+
   return {
+    cleanup,
     engineStatus,
     launch,
     list,

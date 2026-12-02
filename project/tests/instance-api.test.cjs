@@ -219,3 +219,23 @@ test('verify dispatches to the manager and needs local JSON', async () => {
   });
   assert.equal(plain.status, 415);
 });
+
+test('cleanup needs local JSON and valid instance ids', async () => {
+  const id = 'nucleus-11111111-1111-4111-8111-111111111111';
+  const seen = [];
+  const manager = {
+    async cleanup(ids) {
+      seen.push(ids);
+      return { removed: ids, kept: [] };
+    },
+  };
+  const send = (body, headers) =>
+    request({ url: '/api/instances/cleanup', body, headers, manager });
+  assert.equal((await send(JSON.stringify({ ids: [id] }))).status, 200);
+  for (const body of ['{', 'null', '{}', '{"ids":[]}', '{"ids":["../x"]}', `{"ids":"${id}"}`])
+    assert.equal((await send(body)).status, 400, body);
+  assert.equal((await send('x'.repeat(17000))).status, 413);
+  assert.equal((await send('{}', { 'content-type': 'text/plain' })).status, 415);
+  assert.equal((await send('{}', { origin: 'https://example.com' })).status, 403);
+  assert.deepEqual(seen, [[id]]);
+});
