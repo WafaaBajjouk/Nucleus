@@ -93,7 +93,7 @@ From the repository root:
 ```sh
 ./scripts/check.sh                                      # every check
 ./scripts/package.sh                                    # release file + SHA-256
-node scripts/smoke.mjs project/dist/nucleus-1.3.0.tar   # start it and check it
+node scripts/smoke.mjs project/dist/nucleus-1.4.0.tar   # start it and check it
 node scripts/rehearse-recovery.mjs                      # practise a recovery (Docker)
 ```
 

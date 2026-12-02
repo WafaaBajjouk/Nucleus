@@ -1,15 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2 Dec 2026)
 
-- SpendBook, a fifth demo project, has no Dockerfile on purpose.
-- Suggest a Dockerfile for Node.js, Flask, FastAPI and HTML projects that
-  have none; it runs only after you approve the exact text.
+**Main change: launch projects that have no Docker files.** Nucleus suggests a
+Dockerfile for Node.js (npm), Flask, FastAPI and HTML projects. Only the exact
+text a person approved can run. SpendBook, a demo without Docker files, tests it.
+
+- Filter instances; remove all stopped ones after confirming.
+- Activity history; launch progress by step; Cancel with cleanup.
+- Update or remove an imported project.
+- Sidebar on every page, with Analysis and Activity.
 - A missing Dockerfile is named, not reported as missing Docker.
-- Launch progress by step, and Cancel with cleanup.
-- Update or remove an imported project; a damaged one no longer hides the rest.
-- Activity history: launches, stops, starts, checks, problems, removals.
-- Filter instances, and remove all stopped ones at once after confirming.
+- A damaged project no longer hides the others.
+- Safety test: a project's Compose file cannot open folders on the computer.
+- Release check: every script the dashboard needs must load.
+- Recovery practice: `node scripts/rehearse-recovery.mjs`.
+
+Versions 1.2.0 and 1.3.0 were never tagged; their changes are included here.
 
 ## 1.3.0
 

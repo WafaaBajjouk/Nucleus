@@ -3,70 +3,95 @@
 - Lesson: L20 (questions from L17, slides 54–57)
 - Date: 2026-12-02 (replaces the [draft](archive/checkpoint-e.md))
 - Owner: project owner
-- Project version: `161d1fe` plus the change that adds this file
+- Project version: `069f394`
+
+**Claim:** a change to Nucleus can be checked, released and undone on one
+computer without losing data. *AI-run* means Claude Code ran it.
 
 ## Reproducible artifact
 
-- Source revision: `161d1fe`
-- Build command: `./scripts/package.sh <commit>`
-- Artifact identity: `nucleus-1.3.0.tar` with its SHA-256; `/version` shows the commit
-- Independent run: on 2 Dec the same commit (`075cf1d`) gave the **same SHA-256
-  on macOS and on Linux**, and all checks passed on both (AI-run)
-- Declared configuration: Node in `project/.nvmrc`; `PORT`; `NUCLEUS_DOCKER_PATH`
-  (optional); base images pinned by digest
-- Unverified: another person's computer; Windows; package versions of suggested apps
+*L17: can someone else get the same result?*
+
+- Source revision: `069f394`
+- Build command: `./scripts/package.sh 069f394`
+- Artifact identity: `nucleus-1.3.0.tar`, SHA-256 `c598f364…0a2390da86`
+- Independent run: macOS (Node 26.12) and Linux (Node 22.23) built the **same
+  file**, and it started and passed all user checks on both (AI-run, 2 Dec)
+- Run command: `cd project && npm install && npm start`, then localhost:8000
+- Declared configuration: [.nvmrc](../../project/.nvmrc) (Node 22); `PORT`
+  (default 8000); `NUCLEUS_DOCKER_PATH` (optional); demo images pinned by digest
+- Not verified: another person's computer; Windows
 
 ## CI/CD feedback
 
-**People (L17):** the owner integrates, reviews, answers failures and publishes.
-A pipeline file alone is not this process.
+*L17: who does what, and what is automatic?*
 
-- Pipeline: [ci.yml](../../.github/workflows/ci.yml), on every PR and push to `main`
-- Steps: checks and tests → build the release file → start it and check it
-- Risk-linked gate: user checks on the release file; risk 5 in [C](checkpoint-c.md); owner
-- Failure stops: a failed step ends the run, so no checked release file.
-  **It does not block a push or a merge: protection of `main` is off** (observed 2 Dec).
-- Feedback time: 8–24 s in the last 14 runs. All 24 runs passed, so a red run
-  on GitHub has **not** been observed.
-- Promotion rule: automated: CI green. Human: the owner tries it, then tags.
+| People | Who | Rule |
+|---|---|---|
+| Integrate | Owner | Big change: pull request. Small change: `main` |
+| Review | Owner | Reads the code that AI wrote |
+| Respond to failure | Owner | Fix it before any new work |
+| Authorize release | Owner | Green CI and tried in the real app, then tag |
+
+- Pipeline: [ci.yml](../../.github/workflows/ci.yml)
+- Trigger: every pull request and every push to `main`
+- Automated steps: checks and tests → build the file → start it and check it
+- Risk-linked gate: risk 1 in [C](checkpoint-c.md), a project opening folders on
+  the computer; gate `check.sh`; owner: project owner
+- Failure stops: later steps do not run. Shown (AI-run, 2 Dec): removing that rule
+  made `check.sh` fail in 3 s; after the repair it passed in 4 s
+- Feedback time: 8–24 s on GitHub (24 runs, all green)
+- Promotion rule: automatic: CI is green. Human: owner tries it and tags it.
+- Limits: `main` is **not protected**, so a red check does not block a push. No
+  red run has been seen on GitHub. No pull request has a review comment.
+
+**A pipeline file alone is not the process:** it runs checks; the owner decides.
 
 ## Release and observability
 
-- Strategy: local, opt-in. People choose a Git tag. No public deployment is
-  needed for a one-user tool, so no canary.
+*L17: how does a change reach users, and who decides?*
+
+- Release strategy: a Git tag that people choose to pull. The owner decides.
+- Why so simple: one user on one computer. A canary or feature flag would cost
+  more than the risk it removes. No public deployment is required.
 - Process health signal: `/health`
-- User-behaviour signal: user checks (page, its scripts, projects, app list)
-- Decision owner: project owner
-- Exposure limit: only people who pull; one computer each
-- Missing: published tags stop at v1.1.1; newer work is on `main`, untagged
+- User-behavior signal: the page, its scripts, the projects and the app list
+  work ([user-checks.mjs](../../scripts/user-checks.mjs))
+- Alert or decision owner: project owner; there is no automatic alert
+- Exposure limit: only people who pull, each on their own computer
+- Limits: the last tag is v1.1.1, so newer work is not released. CI checks the
+  release file but does not publish it; users get the source.
 
 ## Recovery rehearsal
 
-Run it: `node scripts/rehearse-recovery.mjs` (needs Docker; works in a copy).
+Command: `node scripts/rehearse-recovery.mjs` (AI-run, 2 Dec)
 
-- Failure injected: a page script that does not exist
-- Detection: **`/health` said ok.** "Every script the dashboard needs loads" failed.
-- Decision: roll back, because no stored data changed format
-- Procedure: stop, return to the good commit, start ([runbook](../runbook.md))
-- State checked: the launched app stayed up and its saved task was still there
-- User behaviour restored: all four user checks passed
-- Time: detected in 0.2 s, recovered in 0.3–0.4 s (two runs); data loss: none (AI-run, 2 Dec)
-- Limit: scripted, so it leaves out the time a person needs to notice and decide
+- Failure injected: the page asks for a script that does not exist
+- Detection evidence: `/health` still said **ok**; the user check **failed**
+- Decision: roll back. Stored data had not changed, so going back is safe.
+- Recovery procedure: stop, return to the good commit, start ([runbook](../runbook.md))
+- State and side effects checked: the launched app stayed up; its saved task
+  was still there
+- User behavior restored: all four user checks passed
+- Recovery time and data loss: found in 0.2 s, recovered in 0.3–0.4 s; no data
+  lost. A script did it, so a person's time to notice and decide is **unknown**.
 
-**What it taught us:** before this, the tests and the smoke check **passed** the
-same broken version. The new user check fails it.
+**What changed:** before this, all tests and the release check **passed** this
+broken version. We added the user check that now fails it.
 
 ## Readiness claim
 
-- Ready for: one developer, on their own macOS or Linux computer
-- Not ready for: shared or public use, untrusted code, Windows
-- Main residual risk: launched code runs in Docker and is not inspected
-- Change after rehearsal: [user-checks.mjs](../../scripts/user-checks.mjs), now in CI
-- Next release stop condition: a red check, or a failed rehearsal
+- Ready for: one developer on their own macOS computer, with code they trust
+- Not ready for: public or shared use, untrusted code, Windows
+- Main residual risk: launched code runs in Docker and nobody inspects it
+- Control changed after rehearsal: user checks are part of the release check
+- Next release stop condition: any red check, or a failed rehearsal
 
-| L20: demonstrated | L20: not demonstrated |
-|---|---|
-| Same file on two systems | A red CI run on GitHub |
-| Gate stops a broken file locally | `main` protected |
-| Recovery with data kept | Recovery done by a person |
-| Older version reads newer data | Use by an outside person |
+## Evidence and plans (L20)
+
+| Demonstrated | Not demonstrated | Planned by the owner |
+|---|---|---|
+| Same file on two systems | Running apps on Linux Docker | Protect `main` |
+| A broken rule is stopped locally | A red run on GitHub | One deliberate red pull request |
+| Automated rollback, data kept | Rollback by a person | Run it by hand and time it |
+| v1.1.1 reads newer data ([D](checkpoint-d.md)) | Use by someone else | Ask one person to try SpendBook |
