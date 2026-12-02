@@ -1410,3 +1410,52 @@ code {
   gap: 8px;
   margin: 12px 0;
 }
+
+.suggest-form {
+  display: grid;
+  gap: 8px;
+  max-width: 760px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.suggest-form label {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.suggest-form input:not([type='checkbox']) {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.suggest-form pre {
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.suggest-form .suggest-approve {
+  color: var(--text);
+}
+.suggest-warning {
+  color: var(--amber);
+}
+.suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.project-card .project-link + .project-link {
+  margin-left: 12px;
+}

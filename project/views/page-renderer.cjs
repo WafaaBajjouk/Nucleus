@@ -16,6 +16,7 @@ const sections = new Set([
   'graph-toolbar',
   'graph-canvas',
   'add-project',
+  'suggest',
 ]);
 
 async function renderPage(filename, { version, revision }) {

@@ -22,7 +22,12 @@ export function initNodeDetails(state) {
   appLink.hidden = true;
   const actions = document.createElement('div');
   actions.className = 'node-details-actions';
-  actions.append(launch, status, appLink);
+  const suggestLink = document.createElement('a');
+  suggestLink.className = 'button primary';
+  suggestLink.textContent = 'Suggest a Dockerfile →';
+  suggestLink.hidden = true;
+  actions.append(launch, suggestLink, status, appLink);
+  state.tooltipSuggestLink = suggestLink;
   state.tooltipLaunch = launch;
   state.tooltipLaunchStatus = status;
   state.tooltipAppLink = appLink;

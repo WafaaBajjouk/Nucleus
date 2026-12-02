@@ -16,6 +16,7 @@ const routes = {
     true,
   ],
   '/graph.html': ['views/pages/graph.html', 'text/html; charset=utf-8', true],
+  '/suggest.html': ['views/pages/suggest.html', 'text/html; charset=utf-8', true],
   '/graph.js': ['graph.js', 'text/javascript; charset=utf-8'],
 };
 
@@ -26,6 +27,7 @@ const browserModules = [
   'scripts/dashboard/instances.js',
   'scripts/dashboard/activity.js',
   'scripts/add-project.js',
+  'scripts/suggest.js',
   'scripts/sidebar-navigation.js',
   'scripts/graph/launch.js',
   'scripts/graph/layout.js',
@@ -104,9 +106,14 @@ function createAppController({
       }
       return;
     }
-    const managed = pathname.match(
-      /^\/api\/projects\/(repository(?::|%3A)[a-f0-9-]{36})(\/update)?$/i,
-    );
+    // Demo projects can be given a suggestion, but not updated or removed.
+    const managed =
+      pathname.match(
+        /^\/api\/projects\/(repository(?::|%3A)[a-f0-9-]{36})(\/update|\/suggestion)?$/i,
+      ) ||
+      pathname.match(
+        /^\/api\/projects\/(example(?::|%3A)[A-Za-z0-9_-]+)(\/suggestion)$/i,
+      );
     if (managed) {
       const method = managed[2] ? 'POST' : 'DELETE';
       if (request.method !== method) {
@@ -123,6 +130,24 @@ function createAppController({
         return json(415, { error: 'Send application/json.' });
       try {
         const id = decodeURIComponent(managed[1]);
+        if (managed[2]?.toLowerCase() === '/suggestion') {
+          let text = '';
+          for await (const chunk of request) {
+            text += chunk;
+            if (Buffer.byteLength(text) > 1024)
+              return json(413, { error: 'Request is too large.' });
+          }
+          let choices;
+          try {
+            choices = JSON.parse(text);
+          } catch {
+            return json(400, { error: 'Invalid JSON.' });
+          }
+          if (!choices || typeof choices !== 'object')
+            return json(400, { error: 'Invalid choices.' });
+          const { port, start } = choices;
+          return json(200, await repositories.suggest(id, { port, start }));
+        }
         if (managed[2]) return json(200, await repositories.update(id));
         await repositories.remove(id);
         return json(200, { removed: true });

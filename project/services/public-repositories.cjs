@@ -4,6 +4,8 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const { listExamples } = require('../models/example-catalogue.cjs');
+const { suggestDockerfile } = require('./dockerfile-suggester.cjs');
 const {
   listPublicRepositories,
 } = require('../models/public-repository-catalogue.cjs');
@@ -152,6 +154,23 @@ function createPublicRepositories({
     return project;
   }
 
+  async function suggest(id, choices) {
+    const project = id.startsWith('example:')
+      ? (await listExamples(path.join(root, 'examples'))).find(
+          (item) => item.id === id,
+        )
+      : await find(id);
+    if (!project) throw failure('Unknown project.', 404);
+    if (project.damaged)
+      throw failure('This project is damaged. Update or remove it.', 409);
+    if (project.composeFile || project.dockerfile)
+      throw failure('This project has its own Docker files. Launch it directly.', 409);
+    return {
+      name: project.name,
+      ...(await suggestDockerfile(path.join(root, project.directory), choices)),
+    };
+  }
+
   const revision = async (source) => {
     try {
       const { stdout } = await git(['-C', source, 'rev-parse', 'HEAD'], 10000);
@@ -226,6 +245,7 @@ function createPublicRepositories({
     add,
     list: () => listPublicRepositories(root),
     remove,
+    suggest,
     update,
   };
 }

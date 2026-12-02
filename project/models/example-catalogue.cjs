@@ -53,6 +53,7 @@ async function listExamples(directory = path.join(__dirname, '../examples')) {
         directory: `examples/${entry.name}`,
         source: 'example',
         composeFile,
+        dockerfile: filenames.has('Dockerfile') ? 'Dockerfile' : null,
       };
     }),
   );

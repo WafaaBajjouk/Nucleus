@@ -1,0 +1,45 @@
+<section class="suggest-page" aria-labelledby="suggest-title">
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">NO DOCKERFILE FOUND</div>
+      <h1 id="suggest-title">Suggest a Dockerfile</h1>
+      <p>
+        Nucleus suggests how to run this project. Nothing is built or started
+        until you approve it. Your project files are not changed.
+      </p>
+    </div>
+    <a class="button" href="./#projects">← Back to projects</a>
+  </div>
+  <p class="project-status" id="suggest-status" role="status">
+    Reading the project…
+  </p>
+  <form class="suggest-form" id="suggest-form" hidden>
+    <h2 id="suggest-type"></h2>
+    <ul id="suggest-reasons"></ul>
+    <label for="suggest-port">Port the app listens on</label>
+    <input id="suggest-port" type="number" min="1024" max="65535" required />
+    <label for="suggest-start">Start command</label>
+    <input id="suggest-start" type="text" maxlength="200" required />
+    <label for="suggest-dockerfile">Suggested Dockerfile</label>
+    <pre id="suggest-dockerfile" tabindex="0"></pre>
+    <p class="suggest-warning">
+      Launching runs this project's code in Docker, and may download packages
+      from the internet. Launch only code you trust.
+    </p>
+    <label class="suggest-approve"
+      ><input id="suggest-approve" type="checkbox" /> I read this Dockerfile
+      and approve it</label
+    >
+    <div class="suggest-actions">
+      <button class="button" id="suggest-preview" type="button">
+        Update the suggestion
+      </button>
+      <button class="button primary" id="suggest-launch" type="submit" disabled>
+        Launch
+      </button>
+    </div>
+  </form>
+  <a class="button" id="suggest-dashboard" href="./" hidden
+    >Watch it on the dashboard →</a
+  >
+</section>

@@ -107,7 +107,7 @@ export function initProjectCatalogue() {
           : !project.composeFile
           ? project.dockerfile
             ? 'Dockerfile found · Compose generated at launch'
-            : 'No Compose file or Dockerfile'
+            : 'No Dockerfile · Nucleus can suggest one'
           : project.launchable === false
             ? 'Compose found · launch unavailable'
             : 'Compose found · launch available';
@@ -118,6 +118,17 @@ export function initProjectCatalogue() {
         footer.append(version, compose);
         card.append(icon, name, description, directory, footer);
         if (project.source === 'github') card.append(actions(project));
+        if (
+          !project.damaged &&
+          !project.composeFile &&
+          !project.dockerfile
+        ) {
+          const suggest = document.createElement('a');
+          suggest.className = 'project-link';
+          suggest.href = `suggest.html?project=${encodeURIComponent(project.id)}`;
+          suggest.textContent = 'Suggest a Dockerfile →';
+          card.append(suggest);
+        }
         card.append(link);
         return card;
       }),

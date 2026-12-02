@@ -168,12 +168,25 @@ export function initGraphLaunch(state) {
     state.tooltipProject = project;
     if (!busy) launch.textContent = launchLabel(project);
     launch.disabled = busy || !canLaunch(project) || !state.dockerReady;
+    const needsFile = Boolean(
+      project &&
+        !project.damaged &&
+        !project.composeFile &&
+        !project.dockerfile,
+    );
+    launch.hidden = needsFile;
+    state.tooltipSuggestLink.hidden = !needsFile;
+    state.tooltipSuggestLink.href = needsFile
+      ? `suggest.html?project=${encodeURIComponent(project.id)}`
+      : '';
     status.textContent = project
       ? canLaunch(project)
         ? state.dockerReady
           ? `Launch ${project.name}.${project.source === 'github' ? ' Review repository code before running it in Docker.' : ''}`
           : 'Docker is not ready. See the setup status below.'
-        : 'This project has no Compose file or Dockerfile.'
+        : project.damaged
+          ? 'This project is damaged and cannot be launched.'
+          : 'This project has no Dockerfile yet.'
       : 'Hover over or focus a project to see its launch action.';
     render(state.instances || []);
   };

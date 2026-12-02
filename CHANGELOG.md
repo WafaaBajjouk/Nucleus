@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- SpendBook, a fifth demo project, has no Dockerfile on purpose.
+- Suggest a Dockerfile for Node.js, Flask, FastAPI and HTML projects that
+  have none; it runs only after you approve the exact text.
+- A missing Dockerfile is named, not reported as missing Docker.
 - Launch progress by step, and Cancel with cleanup.
 - Update or remove an imported project; a damaged one no longer hides the rest.
 - Activity history: launches, stops, starts, checks, problems, removals.

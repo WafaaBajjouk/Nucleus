@@ -56,8 +56,8 @@ try {
     },
     'user path: dashboard opens': async () =>
       (await (await get('/')).text()).includes('id="instance-list"'),
-    'user path: four demo projects': async () =>
-      (await (await get('/api/projects')).json()).length === 4,
+    'user path: five demo projects': async () =>
+      (await (await get('/api/projects')).json()).length === 5,
     'user path: instance list answers': async () => {
       const response = await get('/api/instances');
       return response.ok && Array.isArray(await response.json());
