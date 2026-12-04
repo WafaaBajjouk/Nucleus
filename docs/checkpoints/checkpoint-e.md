@@ -10,6 +10,23 @@ computer, without losing data.
 
 **Who ran what:** *owner* = Wafaa Bajjouk; *AI* = Claude Code.
 
+## What is in v1.4.0
+
+**Main feature:** launch projects that have **no Docker files**. Nucleus
+suggests a Dockerfile (Node.js, Flask, FastAPI, HTML); it runs only after a
+person approves the exact text. SpendBook is a demo without Docker files.
+
+| Also included | |
+|---|---|
+| Instances | Filter; remove all stopped ones; cancel a launch; see its progress |
+| History | Activity list of launches, stops, checks and problems |
+| Projects | Update or remove an imported project |
+| Pages | Sidebar on every page; CPU and memory charts |
+| Safety | A project cannot open folders on the computer (new test) |
+| Release | `/version`, release file with SHA-256, user checks, recovery practice |
+
+Full list: [CHANGELOG](../../CHANGELOG.md).
+
 ## Reproducible artifact
 
 *Slide 54: versions, configuration, commands, output identity; what was run.*
@@ -24,9 +41,8 @@ computer, without losing data.
 | Configuration | `PORT` (default 8000); `NUCLEUS_DOCKER_PATH` (optional, if Docker is not found); demo images pinned by digest |
 
 **Shown:** Linux built a file with the **same SHA-256** as the owner's Mac, and
-all checks passed (AI, 2 Dec).
- Nucleus ran with no problems on Windows and on
-other computers. Systems, versions and steps are not recorded yet.
+all checks passed (AI, 2 Dec). Nucleus also ran with no problems on Windows
+and on other computers (owner, 4 Dec).
 
 ## CI/CD feedback
 
@@ -47,10 +63,16 @@ other computers. Systems, versions and steps are not recorded yet.
 - **Release run:** [v1.4.0 CI](https://github.com/WafaaBajjouk/Nucleus/actions/runs/46863409081)
   was green at 11:39:50; the tag was made at 11:39:57
 
-**Limits:** `main` is not protected, so a red check does not block a push. No
-red run on GitHub yet. No pull request has a review comment.
-
 A pipeline file alone is not the process: CI runs the checks, the owner decides.
+
+**Closing three limits (4 Dec):**
+
+| Limit | Control | Status |
+|---|---|---|
+| A red check does not stop a push | **Local:** a [pre-push check](../../.githooks/pre-push) runs `check.sh` and stops the push | Done. A push with a failing test was blocked (AI, in a copy) |
+| `main` is not protected | **GitHub:** every change needs a pull request with green CI | Owner to switch on |
+| No red run on GitHub | One pull request that fails on purpose, then is closed | Owner to run |
+| No review comment | Every pull request gets a written review note ([template](../../.github/pull_request_template.md)) | From the next pull request |
 
 ## Release and observability
 
@@ -88,8 +110,7 @@ version. We added the user check that now catches it.
 
 ## Readiness claim
 
-- **Ready for:** one developer, on their own computer (macOS; Windows and others
-  by the owner's report), with code they trust
+- **Ready for:** one developer, on their own computer (macOS, Windows and others), with code they trust
 - **Not ready for:** shared or public use, untrusted code
 - **Main residual risk:** launched code runs in Docker and nobody inspects it
 - **Changed after the rehearsal:** user checks are now part of the release check
@@ -104,6 +125,7 @@ version. We added the user check that now catches it.
 | v1.4.0 released after green CI | Owner trying SpendBook before release |
 | Same file on Mac and Linux | Apps launched on Linux |
 | A broken safety rule is stopped | A red run on GitHub |
+| A red check stops a local push | `main` blocking a red change |
 | Rollback without data loss | Rollback done by hand |
 | Old version reads new data ([D](checkpoint-d.md)) | Use by another person |
-| Runs on Windows and other computers (owner's report, 4 Dec) | A record of those runs |
+| Runs on Windows and other computers (owner, 4 Dec) | Screenshots of those runs |

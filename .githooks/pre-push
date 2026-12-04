@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Runs every check before a push. A red check stops the push.
+# Turn on once per clone: git config core.hooksPath .githooks
+echo 'pre-push: running ./scripts/check.sh'
+if ! ./scripts/check.sh > /tmp/nucleus-pre-push.log 2>&1; then
+  tail -n 15 /tmp/nucleus-pre-push.log
+  echo 'pre-push: BLOCKED. Fix the failing check, then push again.'
+  exit 1
+fi
+echo 'pre-push: all checks passed'

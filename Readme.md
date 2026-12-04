@@ -41,6 +41,9 @@ npm install
 npm start
 ```
 
+Before your first push, turn on the check that stops a push when a test fails:
+`git config core.hooksPath .githooks`
+
 Open http://localhost:8000. Browsing works without Docker. Dark mode is the
 default.
 

@@ -7,7 +7,7 @@
 - **Data:** removing an instance deletes its data. There is no backup.
 - **Monitoring:** Nucleus does not recheck running apps by itself.
 - **Evidence:** one owner, three imported projects, no outside user, no timing
-  comparison. Windows runs are reported by the owner, not recorded. Unit tests use a fake Docker.
+  comparison. Windows runs have no screenshots yet. Unit tests use a fake Docker.
 - **Process:** no GitHub review comments, no board, `main` is not protected.
 
 Remove a line only with evidence that it is no longer true.

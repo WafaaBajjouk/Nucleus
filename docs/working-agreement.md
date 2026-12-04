@@ -8,7 +8,8 @@ branch and a pull request.
 
 ## Definition of Done
 
-- `./scripts/check.sh` passes.
+- `./scripts/check.sh` passes (the pre-push check runs it).
+- The pull request has a written review note.
 - The main risk has a test, and the test fails when the rule is broken.
 - The feature was tried in the real app.
 - What people see and the docs say the same thing.
