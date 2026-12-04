@@ -65,14 +65,18 @@ and on other computers (owner, 4 Dec).
 
 A pipeline file alone is not the process: CI runs the checks, the owner decides.
 
-**Closing three limits (4 Dec):**
+**Limits closed (4 Dec):**
 
 | Limit | Control | Status |
 |---|---|---|
-| A red check does not stop a push | **Local:** a [pre-push check](../../.githooks/pre-push) runs `check.sh` and stops the push | Done. A push with a failing test was blocked (AI, in a copy) |
-| `main` is not protected | **GitHub:** every change needs a pull request with green CI | Owner to switch on |
-| No red run on GitHub | One pull request that fails on purpose, then is closed | Owner to run |
-| No review comment | Every pull request gets a written review note ([template](../../.github/pull_request_template.md)) | From the next pull request |
+| A red check did not stop a push | [pre-push check](../../.githooks/pre-push) runs `check.sh` | **Done.** Owner's pushes now show `pre-push: all checks passed` |
+| `main` was not protected | Ruleset: pull request required, `test` required, no force push | **Done** (owner) |
+| No red run on GitHub | Pull requests that fail on purpose | **Done:** [PR #14](https://github.com/WafaaBajjouk/Nucleus/pull/14), [PR #15](https://github.com/WafaaBajjouk/Nucleus/pull/15) |
+| No review comment | Review note in every pull request ([template](../../.github/pull_request_template.md)) | **Open:** first note on PR #15 |
+
+![Ruleset: test is a required status check](evidence/ruleset-test-required.png)
+
+![PR #15: the failing check is Required and Merge pull request is disabled](evidence/red-pr-merge-blocked.png)
 
 ## Release and observability
 
@@ -124,8 +128,8 @@ version. We added the user check that now catches it.
 |---|---|
 | v1.4.0 released after green CI | Owner trying SpendBook before release |
 | Same file on Mac and Linux | Apps launched on Linux |
-| A broken safety rule is stopped | A red run on GitHub |
-| A red check stops a local push | `main` blocking a red change |
+| A broken safety rule is stopped | A review note on a pull request |
+| A red check stops a local push, and `main` blocks a red merge (PR #15) | |
 | Rollback without data loss | Rollback done by hand |
 | Old version reads new data ([D](checkpoint-d.md)) | Use by another person |
 | Runs on Windows and other computers (owner, 4 Dec) | Screenshots of those runs |

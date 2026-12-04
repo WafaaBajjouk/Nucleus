@@ -3,8 +3,8 @@
 **Roles:** AI (Claude Code) writes the code. The owner decides what to build,
 reviews the code, makes the pull requests and publishes.
 
-**Flow:** one feature at a time. Small changes go to `main`; big ones get a
-branch and a pull request.
+**Flow:** one feature at a time. Every change goes through a pull request;
+`main` is protected and needs green CI.
 
 ## Definition of Done
 

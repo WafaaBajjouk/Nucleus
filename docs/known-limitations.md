@@ -8,6 +8,6 @@
 - **Monitoring:** Nucleus does not recheck running apps by itself.
 - **Evidence:** one owner, three imported projects, no outside user, no timing
   comparison. Windows runs have no screenshots yet. Unit tests use a fake Docker.
-- **Process:** no GitHub review comments, no board, `main` is not protected.
+- **Process:** no GitHub review comments yet, no board.
 
 Remove a line only with evidence that it is no longer true.

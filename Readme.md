@@ -104,6 +104,28 @@ CI runs these on every pull request and push to `main`
 ([workflow](.github/workflows/ci.yml)), on Linux with the Node version in
 `project/.nvmrc`.
 
+## Quality gates
+
+A change reaches `main` only through a pull request with green CI.
+
+| Gate | Where | Stops |
+|---|---|---|
+| `pre-push` check | Your computer | A push with a failing test |
+| CI (`test`, required) | GitHub | A merge with a failing test |
+| Protected `main` | GitHub | Direct pushes and force pushes |
+
+**Evidence (4 Dec 2026).** `test` is required on `main`:
+
+![Ruleset: test is a required status check](docs/checkpoints/evidence/ruleset-test-required.png)
+
+A pull request that fails on purpose cannot be merged
+([PR #15](https://github.com/WafaaBajjouk/Nucleus/pull/15)):
+
+![Failing check marked Required; Merge pull request is disabled](docs/checkpoints/evidence/red-pr-merge-blocked.png)
+
+Recovery practice on v1.4.0: a broken version is found and undone in under a
+second, with no data lost ([details](docs/checkpoints/checkpoint-e.md#recovery-rehearsal)).
+
 ## Project record
 
 - [Checkpoints A–E](docs/checkpoints/)
